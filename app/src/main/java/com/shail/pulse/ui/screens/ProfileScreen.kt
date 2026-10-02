@@ -1,0 +1,238 @@
+package com.shail.pulse.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import android.os.Build
+import com.shail.pulse.data.Appearance
+import com.shail.pulse.data.Goals
+import com.shail.pulse.data.Profile
+import com.shail.pulse.ui.components.ProfileEditor
+import com.shail.pulse.data.ThemeMode
+import com.shail.pulse.ui.components.SegmentedControl
+import com.shail.pulse.data.History
+import com.shail.pulse.data.Metric
+import com.shail.pulse.ui.components.EnterAnimated
+import com.shail.pulse.ui.components.GlassCard
+import com.shail.pulse.ui.components.IconBadge
+import com.shail.pulse.ui.grouped
+import com.shail.pulse.ui.theme.Pulse
+
+@Composable
+fun ProfileScreen(
+    h: History,
+    goals: Goals,
+    bottomInset: Dp,
+    onGoals: ((Goals) -> Goals) -> Unit,
+    onSampleMode: (Boolean) -> Unit,
+    onManagePermissions: () -> Unit,
+    onOpenHealthConnect: () -> Unit,
+    appearance: Appearance,
+    onAppearance: (Appearance) -> Unit,
+    profile: Profile,
+    onProfile: ((Profile) -> Profile) -> Unit,
+) {
+    Box(Modifier.fillMaxSize().background(Pulse.Bg)) {
+        AmbientGlow(Pulse.Move[0])
+        val sections: List<@Composable () -> Unit> = listOf(
+            {
+                Column(Modifier.padding(top = 8.dp)) {
+                    Text("SETTINGS", style = MaterialTheme.typography.labelMedium, color = Pulse.TextLo)
+                    Spacer(Modifier.height(4.dp))
+                    Text("You", style = MaterialTheme.typography.headlineLarge, color = Pulse.TextHi)
+                }
+            },
+            { SummaryCard(h) },
+            {
+                GlassCard {
+                    Text("Your details", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Used for Health Age. Stored only on this phone.", style = MaterialTheme.typography.labelMedium, color = Pulse.TextLo)
+                    Spacer(Modifier.height(6.dp))
+                    ProfileEditor(profile, h.heightCm, onProfile)
+                }
+            },
+            { AppearanceCard(appearance, onAppearance) },
+            {
+                GlassCard {
+                    Text("Daily goals", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Used for your rings, charts and Sleep score.", style = MaterialTheme.typography.labelMedium, color = Pulse.TextLo)
+                    Spacer(Modifier.height(12.dp))
+                    GoalRow(Metric.STEPS, "Steps", goals.steps.grouped()) { d -> onGoals { it.copy(steps = (it.steps + d * 500).coerceIn(1_000, 50_000)) } }
+                    HorizontalDivider(color = Pulse.Stroke)
+                    GoalRow(Metric.ACTIVE_KCAL, "Move", "${goals.activeKcal} kcal") { d -> onGoals { it.copy(activeKcal = (it.activeKcal + d * 25).coerceIn(50, 3_000)) } }
+                    HorizontalDivider(color = Pulse.Stroke)
+                    GoalRow(Metric.EXERCISE, "Exercise", "${goals.exerciseMin} min") { d -> onGoals { it.copy(exerciseMin = (it.exerciseMin + d * 5).coerceIn(5, 300)) } }
+                    HorizontalDivider(color = Pulse.Stroke)
+                    GoalRow(Metric.SLEEP, "Sleep", "%.1f h".format(goals.sleepHours)) { d -> onGoals { it.copy(sleepHours = (it.sleepHours + d * 0.5).coerceIn(5.0, 11.0)) } }
+                }
+            },
+            {
+                GlassCard {
+                    Text("Data", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Sample data", style = MaterialTheme.typography.labelLarge, color = Pulse.TextHi)
+                            Text("Explore Pulse with a generated year of data", style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo)
+                        }
+                        Switch(
+                            checked = h.isSample,
+                            onCheckedChange = onSampleMode,
+                            colors = SwitchDefaults.colors(checkedTrackColor = Pulse.Move[0], uncheckedTrackColor = Pulse.Surface),
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ActionButton("Manage access", Modifier.weight(1f), onManagePermissions)
+                        ActionButton("Health Connect", Modifier.weight(1f), onOpenHealthConnect)
+                    }
+                }
+            },
+            {
+                GlassCard {
+                    Text("About your scores", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Recovery blends last night's sleep, HRV and resting heart rate against your own " +
+                            "30-day baseline, plus your weekly sleep balance and yesterday's activity load.\n\n" +
+                            "Sleep score weighs time asleep against your goal, the share of deep and REM sleep, " +
+                            "and how efficiently you slept.\n\n" +
+                            "Strain (0-21) tracks the day's cardio load from active energy and exercise; " +
+                            "your Recovery sets how much strain is optimal.\n\n" +
+                            "Coach runs Gemini Nano on this phone, so your data never leaves it.\n\n" +
+                            "Pulse is not a medical device. Scores are for general wellness only.",
+                        style = MaterialTheme.typography.bodyMedium, color = Pulse.TextMid,
+                    )
+                }
+            },
+            {
+                Text(
+                    "Pulse · read-only · your data never leaves this phone",
+                    style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+            },
+        )
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomInset + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item { Spacer(Modifier.statusBarsPadding()) }
+            sections.forEachIndexed { i, s -> item { EnterAnimated(i) { s() } } }
+        }
+        StatusBarScrim()
+    }
+}
+
+@Composable
+private fun SummaryCard(h: History) {
+    val days = h.series.values.flatMap { it.keys }.toSet().size
+    GlassCard(accent = Pulse.Sleep) {
+        Row {
+            Summary("${h.nights.size}", "nights tracked", Modifier.weight(1f))
+            Summary("$days", "days with data", Modifier.weight(1f))
+            Summary("${h.workouts.size}", "workouts", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Summary(value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.headlineMedium, color = Pulse.TextHi)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo)
+    }
+}
+
+@Composable
+private fun GoalRow(m: Metric, label: String, value: String, onStep: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(metricIcon(m), Pulse.metric(m))
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = Pulse.TextHi, modifier = Modifier.weight(1f))
+        CircleIconButton(Icons.Rounded.Remove, size = 32.dp) { onStep(-1) }
+        Text(
+            value, style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi,
+            textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 84.dp),
+        )
+        CircleIconButton(Icons.Rounded.Add, size = 32.dp) { onStep(1) }
+    }
+}
+
+@Composable
+private fun ActionButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(Pulse.SurfaceHi)
+            .border(1.dp, Pulse.ink(0.08f), RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = Pulse.TextHi)
+    }
+}
+
+@Composable
+private fun AppearanceCard(a: Appearance, onChange: (Appearance) -> Unit) {
+    val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    GlassCard {
+        Text("Appearance", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+        Spacer(Modifier.height(4.dp))
+        Text("System follows your phone's dark theme setting.", style = MaterialTheme.typography.labelMedium, color = Pulse.TextLo)
+        Spacer(Modifier.height(14.dp))
+        SegmentedControl(ThemeMode.entries, a.mode, { it.label }) { onChange(a.copy(mode = it)) }
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Material You colours", style = MaterialTheme.typography.labelLarge, color = Pulse.TextHi)
+                Text(
+                    if (dynamicSupported) "Match backgrounds and accents to your wallpaper"
+                    else "Needs Android 12 or newer",
+                    style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo,
+                )
+            }
+            Switch(
+                checked = a.dynamicColor && dynamicSupported,
+                enabled = dynamicSupported,
+                onCheckedChange = { onChange(a.copy(dynamicColor = it)) },
+                colors = SwitchDefaults.colors(checkedTrackColor = Pulse.Rest[0], uncheckedTrackColor = Pulse.Surface),
+            )
+        }
+    }
+}
