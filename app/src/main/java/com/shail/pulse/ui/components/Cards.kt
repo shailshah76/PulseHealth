@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -32,7 +33,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -172,7 +175,9 @@ fun EnterAnimated(index: Int, content: @Composable () -> Unit) {
         animationSpec = tween(600, delayMillis = 70 * index.coerceAtMost(4), easing = FastOutSlowInEasing),
         label = "enter",
     )
-    Box(
+    // A Column, not a Box: sections like "Key statistics" put a heading above their card, and a Box
+    // would stack the two on top of each other, hiding the heading.
+    Column(
         Modifier.graphicsLayer {
             alpha = t
             translationY = (1f - t) * 40.dp.toPx()
@@ -198,14 +203,17 @@ fun <T> SegmentedControl(options: List<T>, selected: T, label: (T) -> String, on
                     .clip(RoundedCornerShape(50))
                     .background(if (active) Pulse.SurfaceHi else Color.Transparent)
                     .then(if (active) Modifier.border(1.dp, Pulse.ink(0.08f), RoundedCornerShape(50)) else Modifier)
-                    .clickable { onSelect(o) }
-                    .padding(vertical = 9.dp),
+                    .selectable(selected = active, role = Role.Tab) { onSelect(o) }
+                    .padding(horizontal = 2.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
+                // Four or more options get the smaller label so they fit on one line on narrow phones.
                 Text(
                     label(o),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = if (options.size >= 4) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     color = if (active) Pulse.TextHi else Pulse.TextLo,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

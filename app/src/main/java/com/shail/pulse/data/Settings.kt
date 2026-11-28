@@ -1,6 +1,7 @@
 package com.shail.pulse.data
 
 import android.content.Context
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,8 +32,29 @@ class Settings(context: Context) {
             heightCm = prefs.getInt("height_cm", 0).takeIf { it > 0 },
             a1c = prefs.getFloat("a1c", 0f).takeIf { it > 0 }?.toDouble(),
             ldl = prefs.getInt("ldl", 0).takeIf { it > 0 },
+            fastingGlucose = prefs.getInt("fasting_glucose", 0).takeIf { it > 0 },
+            fastingInsulin = prefs.getFloat("fasting_insulin", 0f).takeIf { it > 0 }?.toDouble(),
+            triglycerides = prefs.getInt("triglycerides", 0).takeIf { it > 0 },
+            hdl = prefs.getInt("hdl", 0).takeIf { it > 0 },
+            labDate = migratedLabDate(),
         )
     )
+
+    /** Labs saved before v1.1 had no date. Date them the day of the upgrade, once, so the date stays put. */
+    private fun migratedLabDate(): LocalDate? {
+        prefs.getLong("lab_date", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }?.let { return LocalDate.ofEpochDay(it) }
+        if (prefs.getFloat("a1c", 0f) <= 0 && prefs.getInt("ldl", 0) <= 0) return null
+        return LocalDate.now().also { prefs.edit().putLong("lab_date", it.toEpochDay()).apply() }
+    }
+
+    private val _mmol = MutableStateFlow(prefs.getBoolean("lab_mmol", false))
+    /** Show and enter glucose and cholesterol in mmol/L instead of mg/dL. */
+    val labsInMmol: StateFlow<Boolean> = _mmol.asStateFlow()
+
+    fun setLabsInMmol(v: Boolean) {
+        prefs.edit().putBoolean("lab_mmol", v).apply()
+        _mmol.value = v
+    }
     val profile: StateFlow<Profile> = _profile.asStateFlow()
 
     fun updateProfile(transform: (Profile) -> Profile) {
@@ -43,8 +65,40 @@ class Settings(context: Context) {
             .putInt("height_cm", p.heightCm ?: 0)
             .putFloat("a1c", p.a1c?.toFloat() ?: 0f)
             .putInt("ldl", p.ldl ?: 0)
+            .putInt("fasting_glucose", p.fastingGlucose ?: 0)
+            .putFloat("fasting_insulin", p.fastingInsulin?.toFloat() ?: 0f)
+            .putInt("triglycerides", p.triglycerides ?: 0)
+            .putInt("hdl", p.hdl ?: 0)
+            .apply {
+                if (p.labDate != null) putLong("lab_date", p.labDate.toEpochDay()) else remove("lab_date")
+            }
             .apply()
         _profile.value = p
+    }
+
+    private val _import = MutableStateFlow(
+        ImportRange(
+            preset = runCatching { ImportPreset.valueOf(prefs.getString("import_preset", null)!!) }.getOrDefault(ImportPreset.YEAR),
+            customFrom = prefs.getLong("import_from", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }?.let(LocalDate::ofEpochDay),
+        )
+    )
+    /** How far back Pulse imports from Health Connect. */
+    val import: StateFlow<ImportRange> = _import.asStateFlow()
+
+    fun updateImport(r: ImportRange) {
+        prefs.edit().putString("import_preset", r.preset.name)
+            .apply { if (r.customFrom != null) putLong("import_from", r.customFrom.toEpochDay()) else remove("import_from") }
+            .apply()
+        _import.value = r
+    }
+
+    private val _newTypesSeen = MutableStateFlow(prefs.getBoolean("new_types_v11_seen", false))
+    /** Whether the one-time "new data types in 1.1" banner was dismissed or acted on. */
+    val newTypesSeen: StateFlow<Boolean> = _newTypesSeen.asStateFlow()
+
+    fun markNewTypesSeen() {
+        prefs.edit().putBoolean("new_types_v11_seen", true).apply()
+        _newTypesSeen.value = true
     }
 
     var sampleMode: Boolean
@@ -74,3 +128,15 @@ enum class ThemeMode(val label: String) { DARK("Dark"), LIGHT("Light"), SYSTEM("
 
 /** Dark with Pulse colours is the default; Material You swaps in wallpaper-based colours on Android 12+. */
 data class Appearance(val mode: ThemeMode = ThemeMode.DARK, val dynamicColor: Boolean = false)
+
+enum class ImportPreset(val label: String, val days: Long?) {
+    DAYS_30("30 days", 30), DAYS_60("60 days", 60), YEAR("1 year", 365), CUSTOM("Custom", null),
+}
+
+/** The first day to import. A custom date wins when the preset is [ImportPreset.CUSTOM]. */
+data class ImportRange(val preset: ImportPreset = ImportPreset.YEAR, val customFrom: LocalDate? = null) {
+    fun start(today: LocalDate): LocalDate = when {
+        preset == ImportPreset.CUSTOM && customFrom != null -> minOf(customFrom, today)
+        else -> today.minusDays((preset.days ?: 365) - 1)
+    }
+}

@@ -4,7 +4,9 @@ import com.shail.pulse.data.Goals
 import com.shail.pulse.data.HealthAge
 import com.shail.pulse.data.HealthAgeModel
 import com.shail.pulse.data.History
+import com.shail.pulse.data.Metabolic
 import com.shail.pulse.data.Metric
+import com.shail.pulse.data.Profile
 import com.shail.pulse.data.Scores
 import com.shail.pulse.data.WorkoutKind
 import java.time.Duration
@@ -50,6 +52,8 @@ data class CoachSnapshot(
     val rhrTrend: Double?,
     val healthAge: HealthAge? = null,
     val pace: Double? = null,
+    /** One line per vital, body or metabolic reading, already phrased for the model. */
+    val extras: List<String> = emptyList(),
 ) {
     /** Stable key so the daily brief is only regenerated when something meaningful changed. */
     val briefKey: String get() = "$date|$recovery|$sleepScore|${strain?.roundToInt()}"
@@ -87,6 +91,7 @@ data class CoachSnapshot(
             appendLine(". Biggest drivers (years, + is older): " +
                 a.factors.take(4).joinToString("; ") { "${it.name} ${if (it.years >= 0) "+" else ""}${it.years.fmt()} (${it.detail})" } + ".")
         }
+        extras.forEach { appendLine(it) }
         if (hrvTrend != null || rhrTrend != null) {
             appendLine(
                 "This week vs last week: HRV ${hrvTrend?.signed() ?: "n/a"} ms, resting HR ${rhrTrend?.signed() ?: "n/a"} bpm."
@@ -95,7 +100,7 @@ data class CoachSnapshot(
     }.trim()
 
     companion object {
-        fun from(h: History, goals: Goals, date: LocalDate = h.last): CoachSnapshot {
+        fun from(h: History, goals: Goals, date: LocalDate = h.last, profile: Profile = Profile()): CoachSnapshot {
             val zone = ZoneId.systemDefault()
             val night = h.nights[date]
             val rest = h.rest[date]
@@ -138,7 +143,26 @@ data class CoachSnapshot(
                 rhrTrend = diff(avg(Metric.RESTING_HR, 0, 6), avg(Metric.RESTING_HR, 7, 13)),
                 healthAge = h.healthAge[date],
                 pace = HealthAgeModel.pace(h, date),
+                extras = extras(h, date, profile),
             )
+        }
+
+        private fun extras(h: History, date: LocalDate, p: Profile): List<String> = buildList {
+            fun recent(m: Metric, days: Long) = (0L until days).firstNotNullOfOrNull { h.value(m, date.minusDays(it)) }
+            fun base(m: Metric) = (1L..30L).mapNotNull { h.value(m, date.minusDays(it)) }.takeIf { it.size >= 5 }?.average()
+            recent(Metric.RESP_RATE, 2)?.let { add("Respiratory rate: ${it.fmt()} br/min (usual ${base(Metric.RESP_RATE)?.fmt() ?: "?"}).") }
+            recent(Metric.SKIN_TEMP, 2)?.let { add("Skin temperature: ${if (it >= 0) "+" else ""}${it.fmt()} °C vs baseline.") }
+            recent(Metric.SPO2, 2)?.let { add("Blood oxygen: ${it.roundToInt()}%.") }
+            val sys = recent(Metric.BP_SYSTOLIC, 30)
+            val dia = recent(Metric.BP_DIASTOLIC, 30)
+            if (sys != null && dia != null) add("Latest blood pressure: ${sys.roundToInt()}/${dia.roundToInt()} mmHg.")
+            recent(Metric.BODY_FAT, 30)?.let { add("Body fat: ${it.fmt()}%.") }
+            h.glucose[date]?.let { g ->
+                add("Glucose today: avg ${g.avg.roundToInt()} mg/dL" + (g.inRangePct?.let { ", ${it.roundToInt()}% in 70-180 range" } ?: "") + ".")
+            }
+            Metabolic.summary(h, p, date)?.let { m ->
+                add("Metabolic labs: ${m.headline}. " + m.markers.joinToString("; ") { "${it.name} ${it.display}${if (it.unit.isNotEmpty()) " " + it.unit else ""} (${it.level.label})" } + ".")
+            }
         }
 
         private fun diff(a: Double?, b: Double?) = if (a != null && b != null) a - b else null

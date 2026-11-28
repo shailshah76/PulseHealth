@@ -16,23 +16,31 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.Bloodtype
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Hiking
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Pool
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,6 +59,15 @@ import com.shail.pulse.data.Metric
 import com.shail.pulse.data.WorkoutKind
 import com.shail.pulse.ui.theme.Pulse
 
+/** AHA blood pressure categories. */
+fun bpCategory(sys: Double, dia: Double): Pair<String, Color> = when {
+    sys > 180 || dia > 120 -> "Crisis · get care now" to Pulse.score(20)[0]
+    sys >= 140 || dia >= 90 -> "High · stage 2" to Pulse.score(30)[0]
+    sys >= 130 || dia >= 80 -> "High · stage 1" to Pulse.score(45)[0]
+    sys >= 120 -> "Elevated" to Pulse.score(60)[0]
+    else -> "Normal" to Pulse.score(90)[0]
+}
+
 fun metricIcon(m: Metric): ImageVector = when (m) {
     Metric.REST_SCORE -> Icons.Rounded.Spa
     Metric.STRAIN -> Icons.Rounded.Bolt
@@ -66,6 +83,16 @@ fun metricIcon(m: Metric): ImageVector = when (m) {
     Metric.HRV -> Icons.Rounded.Waves
     Metric.AVG_HR -> Icons.Rounded.MonitorHeart
     Metric.WEIGHT -> Icons.Rounded.MonitorWeight
+    Metric.TOTAL_KCAL -> Icons.Rounded.Whatshot
+    Metric.BMR -> Icons.Rounded.BatteryChargingFull
+    Metric.BP_SYSTOLIC, Metric.BP_DIASTOLIC -> Icons.Rounded.Speed
+    Metric.SPO2 -> Icons.Rounded.WaterDrop
+    Metric.RESP_RATE -> Icons.Rounded.Air
+    Metric.SKIN_TEMP -> Icons.Rounded.Thermostat
+    Metric.BODY_FAT -> Icons.Rounded.PieChart
+    Metric.LEAN_MASS -> Icons.Rounded.FitnessCenter
+    Metric.GLUCOSE, Metric.FASTING_GLUCOSE -> Icons.Rounded.Bloodtype
+    Metric.GLUCOSE_TIR -> Icons.Rounded.TrackChanges
 }
 
 fun workoutIcon(k: WorkoutKind): ImageVector = when (k) {

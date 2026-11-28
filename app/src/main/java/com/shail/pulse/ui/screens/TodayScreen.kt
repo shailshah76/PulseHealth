@@ -1,45 +1,20 @@
 package com.shail.pulse.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
-import com.shail.pulse.SyncStatus
-import com.shail.pulse.coach.Brief
-import com.shail.pulse.coach.ModelStatus
-import com.shail.pulse.data.HealthAgeModel
-import com.shail.pulse.ui.components.Dial
-import com.shail.pulse.ui.components.HealthAgeCard
-import com.shail.pulse.ui.components.SectionHeader
-import com.shail.pulse.ui.components.StatRow
-import com.shail.pulse.ui.components.StrainGauge
-import com.shail.pulse.ui.components.SyncChip
-import com.shail.pulse.ui.components.ThinProgress
-import com.shail.pulse.ui.theme.Numeric
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,53 +23,84 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Spa
-import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.shail.pulse.SyncStatus
+import com.shail.pulse.coach.Brief
+import com.shail.pulse.coach.ModelStatus
 import com.shail.pulse.data.DayDetail
+import com.shail.pulse.data.DayValue
 import com.shail.pulse.data.Goals
+import com.shail.pulse.data.HealthAgeModel
 import com.shail.pulse.data.History
+import com.shail.pulse.data.Metabolic
 import com.shail.pulse.data.Metric
+import com.shail.pulse.data.MetricGroup
 import com.shail.pulse.data.Periods
+import com.shail.pulse.data.Profile
 import com.shail.pulse.data.Range
 import com.shail.pulse.data.Scores
 import com.shail.pulse.data.SleepNight
 import com.shail.pulse.data.SleepStage
 import com.shail.pulse.ui.clock
-import com.shail.pulse.ui.displayUnit
 import com.shail.pulse.ui.components.ActivityRings
 import com.shail.pulse.ui.components.BigValue
 import com.shail.pulse.ui.components.CardHeader
 import com.shail.pulse.ui.components.ContributorRow
+import com.shail.pulse.ui.components.Dial
 import com.shail.pulse.ui.components.EnterAnimated
 import com.shail.pulse.ui.components.GlassCard
+import com.shail.pulse.ui.components.HealthAgeCard
 import com.shail.pulse.ui.components.Hypnogram
 import com.shail.pulse.ui.components.IconBadge
 import com.shail.pulse.ui.components.LegendDot
+import com.shail.pulse.ui.components.MetabolicCard
 import com.shail.pulse.ui.components.MetricTile
 import com.shail.pulse.ui.components.MiniStat
 import com.shail.pulse.ui.components.ScoreGauge
+import com.shail.pulse.ui.components.SectionHeader
 import com.shail.pulse.ui.components.SegmentBar
 import com.shail.pulse.ui.components.SmoothAreaChart
+import com.shail.pulse.ui.components.StatRow
+import com.shail.pulse.ui.components.StrainGauge
+import com.shail.pulse.ui.components.SyncChip
+import com.shail.pulse.ui.components.ThinProgress
 import com.shail.pulse.ui.components.TrendChart
 import com.shail.pulse.ui.components.stageColor
+import com.shail.pulse.ui.displayUnit
 import com.shail.pulse.ui.format
 import com.shail.pulse.ui.grouped
 import com.shail.pulse.ui.hoursMinutes
+import com.shail.pulse.ui.shortDate
+import com.shail.pulse.ui.theme.Numeric
 import com.shail.pulse.ui.theme.Pulse
 import java.time.Duration
 import java.time.LocalDate
@@ -102,6 +108,8 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,6 +129,11 @@ fun TodayScreen(
     onOpenCoach: (String?) -> Unit,
     missingPermissions: Int = 0,
     onGrant: () -> Unit = {},
+    profile: Profile = Profile(),
+    onOpenLabs: () -> Unit = {},
+    newTypes: List<String> = emptyList(),
+    onNewTypes: (allow: Boolean) -> Unit = {},
+    labsInMmol: Boolean = false,
 ) {
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -134,11 +147,14 @@ fun TodayScreen(
                 { Header(h, date, sync, onDate, onRefresh) },
                 { Dials(h, date, onOpenMetric) },
                 { if (missingPermissions > 0) PermissionBanner(missingPermissions, onGrant) },
+                { if (newTypes.isNotEmpty() && !h.isSample) NewTypesBanner(newTypes, onNewTypes) },
                 { if (isToday) CoachCard(brief, coachStatus, onOpenCoach) },
                 { StrainCard(h, date) { onOpenMetric(Metric.STRAIN) } },
                 { HealthAgeCard(h.healthAge[date], HealthAgeModel.pace(h, date)) { onOpenMetric(Metric.HEALTH_AGE) } },
+                { Metabolic.summary(h, profile, date, labsInMmol)?.let { MetabolicCard(it, onOpenLabs) } },
                 { DayActivities(h, date) },
                 { KeyStats(h, date, goals, onOpenMetric) },
+                { VitalsAndBody(h, date, onOpenMetric) },
                 { HeartCard(detail) { onOpenMetric(Metric.AVG_HR) } },
                 { SleepCard(h.nights[date]) { onOpenMetric(Metric.SLEEP) } },
                 { if (h.isSample) SampleFootnote() },
@@ -356,42 +372,88 @@ private fun ActivityRow(icon: ImageVector, title: String, time: String, value: S
 
 @Composable
 private fun KeyStats(h: History, date: LocalDate, goals: Goals, onOpen: (Metric) -> Unit) {
-    val isToday = date == LocalDate.now()
     SectionHeader("Key statistics", "30-day avg")
     Spacer(Modifier.height(4.dp))
     GlassCard(padding = 10.dp) {
-        @Composable
-        fun row(m: Metric, name: String = m.title, goal: Int? = null) {
-            val v = if (m.additive) h.value(m, date) else Periods.latest(h, m, date)?.takeIf { !it.date.isBefore(date.minusDays(1)) }?.value
-            val base = (1L..30L).mapNotNull { h.value(m, date.minusDays(it)) }.takeIf { it.size >= 3 }?.average()
-            // A day in progress can't be fairly compared with full days, so show progress to goal instead.
-            val partial = isToday && m.additive
-            val up = if (v != null && base != null && !partial) v > base else null
-            StatRow(
-                metricIcon(m), name, v?.let { m.format(it) } ?: "--", m.displayUnit.takeIf { it != "steps" }.orEmpty(),
-                baseline = when {
-                    partial && goal != null -> "Goal ${goal.grouped()}"
-                    base != null -> "Avg ${m.format(base)}"
-                    else -> null
-                },
-                up = up,
-                good = up?.let { u -> m.higherIsBetter?.let { it == u } },
-                colors = Pulse.metric(m),
-                onClick = { onOpen(m) },
-            )
-        }
-        if (h.has(Metric.HRV)) row(Metric.HRV, "HRV")
-        if (h.has(Metric.RESTING_HR)) row(Metric.RESTING_HR, "Resting HR")
-        if (h.has(Metric.SLEEP)) row(Metric.SLEEP, "Hours of sleep")
-        if (h.has(Metric.STEPS)) row(Metric.STEPS, goal = goals.steps)
-        if (h.has(Metric.ACTIVE_KCAL)) row(Metric.ACTIVE_KCAL, "Calories", goal = goals.activeKcal)
-        if (h.has(Metric.EXERCISE)) row(Metric.EXERCISE, goal = goals.exerciseMin)
-        if (h.spo2Latest != null) StatRow(
-            Icons.Rounded.WaterDrop, "Blood oxygen", "%.0f".format(h.spo2Latest), "%", "Latest reading",
-            up = null, good = null, colors = Pulse.Oxygen,
-        )
-        if (h.has(Metric.WEIGHT)) row(Metric.WEIGHT)
+        if (h.has(Metric.HRV)) MetricStatRow(h, date, Metric.HRV, onOpen, "HRV")
+        if (h.has(Metric.RESTING_HR)) MetricStatRow(h, date, Metric.RESTING_HR, onOpen, "Resting HR")
+        if (h.has(Metric.SLEEP)) MetricStatRow(h, date, Metric.SLEEP, onOpen, "Hours of sleep")
+        if (h.has(Metric.STEPS)) MetricStatRow(h, date, Metric.STEPS, onOpen, goal = goals.steps)
+        if (h.has(Metric.ACTIVE_KCAL)) MetricStatRow(h, date, Metric.ACTIVE_KCAL, onOpen, "Calories", goal = goals.activeKcal)
+        if (h.has(Metric.EXERCISE)) MetricStatRow(h, date, Metric.EXERCISE, onOpen, goal = goals.exerciseMin)
+        if (h.has(Metric.TOTAL_KCAL)) MetricStatRow(h, date, Metric.TOTAL_KCAL, onOpen, "Total energy")
     }
+}
+
+/**
+ * The newer, slower-moving readings: vitals from the tracker and body, blood pressure and glucose
+ * from scales, cuffs and CGMs. Only rows with data show, and the card hides when there are none.
+ */
+@Composable
+private fun VitalsAndBody(h: History, date: LocalDate, onOpen: (Metric) -> Unit) {
+    val vitals = listOf(Metric.SPO2, Metric.RESP_RATE, Metric.SKIN_TEMP).filter { h.has(it) }
+    val bp = h.has(Metric.BP_SYSTOLIC) && h.has(Metric.BP_DIASTOLIC)
+    val body = listOf(Metric.WEIGHT, Metric.BODY_FAT, Metric.LEAN_MASS, Metric.GLUCOSE).filter { h.has(it) }
+    if (vitals.isEmpty() && !bp && body.isEmpty()) return
+    SectionHeader("Vitals & body", "30-day avg")
+    Spacer(Modifier.height(4.dp))
+    GlassCard(padding = 10.dp) {
+        vitals.forEach { MetricStatRow(h, date, it, onOpen, shortName(it)) }
+        if (bp) BloodPressureRow(h, date) { onOpen(Metric.BP_SYSTOLIC) }
+        body.forEach { MetricStatRow(h, date, it, onOpen, shortName(it)) }
+    }
+}
+
+private fun shortName(m: Metric) = when (m) {
+    Metric.SPO2 -> "Blood oxygen"
+    Metric.RESP_RATE -> "Breathing rate"
+    Metric.SKIN_TEMP -> "Skin temp vs baseline"
+    else -> m.title
+}
+
+/** One metric against its 30-day average. Point-in-time metrics show the latest reading of the last ~week. */
+@Composable
+private fun MetricStatRow(h: History, date: LocalDate, m: Metric, onOpen: (Metric) -> Unit, name: String = m.title, goal: Int? = null) {
+    val isToday = date == LocalDate.now()
+    // Scales and cuffs aren't used daily, so allow an older last reading for body metrics.
+    val maxAge = if (m.group == MetricGroup.BODY || m.group == MetricGroup.METABOLIC) 30L else 1L
+    val latest = if (m.additive) h.value(m, date)?.let { DayValue(date, it) }
+    else Periods.latest(h, m, date)?.takeIf { !it.date.isBefore(date.minusDays(maxAge)) }
+    val v = latest?.value
+    val base = (1L..30L).mapNotNull { h.value(m, (latest?.date ?: date).minusDays(it)) }.takeIf { it.size >= 3 }?.average()
+    // A day in progress can't be fairly compared with full days, so show progress to goal instead.
+    val partial = isToday && m.additive
+    val up = if (v != null && base != null && !partial && abs(v - base) >= deadband(m)) v > base else null
+    val stale = latest != null && latest.date.isBefore(date.minusDays(1))
+    StatRow(
+        metricIcon(m), name, v?.let { m.format(it) } ?: "--", m.displayUnit.takeIf { it != "steps" }.orEmpty(),
+        baseline = when {
+            partial && goal != null -> "Goal ${goal.grouped()}"
+            stale -> "Last reading " + latest.date.shortDate()
+            base != null -> "Avg ${m.format(base)}"
+            else -> null
+        },
+        up = up,
+        good = up?.let { u -> m.higherIsBetter?.let { it == u } },
+        colors = Pulse.metric(m),
+        onClick = { onOpen(m) },
+    )
+}
+
+/** Below this, a difference from the average is noise and gets no arrow. */
+private fun deadband(m: Metric) = when (m.decimals) { 0 -> 0.5; else -> 0.05 }
+
+@Composable
+private fun BloodPressureRow(h: History, date: LocalDate, onClick: () -> Unit) {
+    val sys = Periods.latest(h, Metric.BP_SYSTOLIC, date)?.takeIf { !it.date.isBefore(date.minusDays(30)) }
+    val dia = sys?.let { h.value(Metric.BP_DIASTOLIC, it.date) }
+    val (label, _) = if (sys != null && dia != null) bpCategory(sys.value, dia) else "No recent reading" to Pulse.TextLo
+    StatRow(
+        Icons.Rounded.Speed, "Blood pressure",
+        if (sys != null && dia != null) "${sys.value.roundToInt()}/${dia.roundToInt()}" else "--", "mmHg",
+        baseline = label + (sys?.takeIf { it.date != date }?.let { " · " + it.date.shortDate() } ?: ""),
+        up = null, good = null, colors = Pulse.Heart, onClick = onClick,
+    )
 }
 
 @Composable
@@ -475,11 +537,16 @@ fun SleepCard(n: SleepNight?, title: String = "Sleep", onClick: (() -> Unit)? = 
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             BigValue(Duration.ofMinutes(n.asleepMin).hoursMinutes(), "asleep", Modifier.weight(1f))
-            Text(
-                "${n.start.clock()}  →  ${n.end.clock()}",
-                style = MaterialTheme.typography.labelMedium, color = Pulse.TextMid,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
+                Text(
+                    "${n.start.clock()}  →  ${n.end.clock()}",
+                    style = MaterialTheme.typography.labelMedium, color = Pulse.TextMid,
+                )
+                if (n.napMin > 0) Text(
+                    "+ ${Duration.ofMinutes(n.napMin).hoursMinutes()} nap",
+                    style = MaterialTheme.typography.labelSmall, color = Pulse.Sleep[1],
+                )
+            }
         }
         if (n.hasStages) {
             Spacer(Modifier.height(18.dp))
@@ -518,6 +585,28 @@ fun SleepCard(n: SleepNight?, title: String = "Sleep", onClick: (() -> Unit)? = 
 private fun SampleFootnote() {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Text("Showing generated sample data · switch in You", style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo)
+    }
+}
+
+@Composable
+private fun NewTypesBanner(types: List<String>, onAction: (allow: Boolean) -> Unit) {
+    GlassCard(accent = Pulse.Rest, padding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Rounded.Spa, Pulse.Rest)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("New in Pulse 1.1", style = MaterialTheme.typography.labelLarge, color = Pulse.TextHi)
+                Text(
+                    "Pulse can now show ${types.joinToString()}. Allow access to see them.",
+                    style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("Allow access", Pulse.Rest[0], onClick = { onAction(true) })
+            Pill("Not now", Pulse.TextMid, onClick = { onAction(false) })
+        }
     }
 }
 

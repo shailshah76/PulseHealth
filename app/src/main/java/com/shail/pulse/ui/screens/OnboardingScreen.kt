@@ -25,9 +25,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonitorHeart
-import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,10 +42,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.shail.pulse.data.ImportRange
 import com.shail.pulse.ui.components.ActivityRings
 import com.shail.pulse.ui.components.EnterAnimated
 import com.shail.pulse.ui.components.IconBadge
+import com.shail.pulse.ui.components.ImportPicker
 import com.shail.pulse.ui.theme.Pulse
 
 enum class OnboardingMode { CONNECT, INSTALL, UNSUPPORTED }
@@ -54,6 +58,8 @@ fun OnboardingScreen(
     mode: OnboardingMode,
     onPrimary: () -> Unit,
     onSample: () -> Unit,
+    importRange: ImportRange? = null,
+    onImportRange: (ImportRange) -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize().background(Pulse.Bg)) {
         Backdrop()
@@ -66,8 +72,8 @@ fun OnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(1f))
-            EnterAnimated(0) { BreathingRings() }
-            Spacer(Modifier.height(36.dp))
+            EnterAnimated(0) { BreathingRings(if (mode == OnboardingMode.CONNECT) 150.dp else 190.dp) }
+            Spacer(Modifier.height(if (mode == OnboardingMode.CONNECT) 20.dp else 36.dp))
             EnterAnimated(1) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Pulse", style = MaterialTheme.typography.displayLarge, color = Pulse.TextHi)
@@ -84,9 +90,10 @@ fun OnboardingScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(if (mode == OnboardingMode.CONNECT) 20.dp else 32.dp))
             EnterAnimated(2) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Tighter on the connect screen, which also carries the import range picker.
+                Column(verticalArrangement = Arrangement.spacedBy(if (mode == OnboardingMode.CONNECT) 8.dp else 12.dp)) {
                     Feature(Icons.Rounded.Insights, "Activity rings", "Move, steps and exercise at a glance", Pulse.Move)
                     Feature(Icons.Rounded.MonitorHeart, "Heart trends", "Today's heart rate curve and resting HR", Pulse.Heart)
                     Feature(Icons.Rounded.Bedtime, "Sleep stages", "See how deep, light and REM sleep unfold", Pulse.Sleep)
@@ -95,6 +102,15 @@ fun OnboardingScreen(
             Spacer(Modifier.weight(1f))
             EnterAnimated(3) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (mode == OnboardingMode.CONNECT && importRange != null) {
+                        Text(
+                            "IMPORT HISTORY FROM",
+                            style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo,
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp),
+                        )
+                        ImportPicker(importRange, onImportRange)
+                        Spacer(Modifier.height(14.dp))
+                    }
                     if (mode != OnboardingMode.UNSUPPORTED) {
                         GradientButton(
                             if (mode == OnboardingMode.CONNECT) "Connect Health Connect" else "Get Health Connect",
@@ -113,7 +129,7 @@ fun OnboardingScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Icon(
+                        Icon(
                             Icons.Rounded.Lock, null, tint = Pulse.TextLo, modifier = Modifier.size(12.dp),
                         )
                         Spacer(Modifier.width(6.dp))
@@ -145,13 +161,13 @@ private fun Backdrop() {
 }
 
 @Composable
-private fun BreathingRings() {
+private fun BreathingRings(size: Dp = 190.dp) {
     val t = rememberInfiniteTransition(label = "breath")
     val scale by t.animateFloat(0.96f, 1.03f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "scale")
     ActivityRings(
         progress = listOf(0.82f, 0.68f, 0.9f),
         gradients = listOf(Pulse.Move, Pulse.Steps, Pulse.Exercise),
-        modifier = Modifier.size(190.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+        modifier = Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale },
         stroke = 20.dp, gap = 6.dp,
     )
 }
@@ -191,15 +207,26 @@ private fun GradientButton(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun LoadingScreen() {
+fun LoadingScreen(failed: Boolean = false, onRetry: () -> Unit = {}) {
     Box(Modifier.fillMaxSize().background(Pulse.Bg), contentAlignment = Alignment.Center) {
         Backdrop()
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             BreathingRings()
             Spacer(Modifier.height(28.dp))
-            Text("Reading your health history…", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
-            Spacer(Modifier.height(6.dp))
-            Text("This takes a moment the first time", style = MaterialTheme.typography.labelMedium, color = Pulse.TextLo)
+            if (failed) {
+                Text("Couldn't read Health Connect", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Pulse will keep trying in the background.",
+                    style = MaterialTheme.typography.labelMedium, color = Pulse.TextLo, textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(20.dp))
+                GradientButton("Try again", onRetry)
+            } else {
+                Text("Reading your health history…", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+                Spacer(Modifier.height(6.dp))
+                Text("This takes a moment the first time", style = MaterialTheme.typography.labelMedium, color = Pulse.TextLo)
+            }
         }
     }
 }

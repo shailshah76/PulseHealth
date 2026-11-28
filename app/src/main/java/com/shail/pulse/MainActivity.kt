@@ -1,10 +1,10 @@
 package com.shail.pulse
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,6 +15,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,9 +50,17 @@ class MainActivity : ComponentActivity() {
                 val missing by vm.missingPermissions.collectAsStateWithLifecycle()
                 val sync by vm.sync.collectAsStateWithLifecycle()
                 val profile by vm.profile.collectAsStateWithLifecycle()
+                val importRange by vm.import.collectAsStateWithLifecycle()
+                val newTypesSeen by vm.settings.newTypesSeen.collectAsStateWithLifecycle()
+                val scoringProfile by vm.scoringProfile.collectAsStateWithLifecycle()
+                val labsInMmol by vm.labsInMmol.collectAsStateWithLifecycle()
                 val permissionLauncher = rememberLauncherForActivityResult(
                     PermissionController.createRequestPermissionResultContract(HealthRepository.PROVIDER_PACKAGE)
-                ) { vm.refresh(force = true) }
+                ) {
+                    vm.onFirstConnect()
+                    // Newly allowed types are read on their own; nothing already loaded is read again.
+                    vm.refresh(user = true)
+                }
 
                 LifecycleResumeEffect(Unit) {
                     vm.onResume()
@@ -61,10 +70,13 @@ class MainActivity : ComponentActivity() {
                 Crossfade(targetState = state::class, label = "screen") { kind ->
                     when (kind) {
                         UiState.Loading::class -> LoadingScreen()
+                        UiState.Failed::class -> LoadingScreen(failed = true, onRetry = { vm.refresh(user = true) })
                         UiState.NeedsPermission::class -> OnboardingScreen(
                             mode = OnboardingMode.CONNECT,
-                            onPrimary = { permissionLauncher.launch(HealthRepository.PERMISSIONS) },
+                            onPrimary = { permissionLauncher.launch(vm.permissions) },
                             onSample = { vm.setSampleMode(true) },
+                            importRange = importRange,
+                            onImportRange = vm::setImportRange,
                         )
                         UiState.Unavailable::class -> {
                             val s = state as? UiState.Unavailable
@@ -83,18 +95,31 @@ class MainActivity : ComponentActivity() {
                                 date = date,
                                 detail = detail,
                                 goals = goals,
-                                missingPermissions = missing.size,
+                                missingPermissions = missing.intersect(HealthRepository.CORE_PERMISSIONS).size,
+                                historyAccess = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY !in missing,
+                                // Only types this phone can provide, so skin temperature isn't offered where unsupported.
+                                newTypes = if (newTypesSeen) emptyList() else
+                                    HealthRepository.NEW_TYPE_LABELS.filterKeys { it in missing && it in vm.permissions }.values.toList(),
+                                onNewTypes = { allow ->
+                                    vm.settings.markNewTypesSeen()
+                                    if (allow) permissionLauncher.launch(vm.permissions)
+                                },
+                                importRange = importRange,
+                                onImportRange = vm::setImportRange,
                                 onRefresh = { vm.refresh(user = true) },
                                 onSync = { vm.refresh() },
                                 onDate = vm::selectDate,
                                 onGoals = vm::updateGoals,
                                 onSampleMode = vm::setSampleMode,
-                                onManagePermissions = { permissionLauncher.launch(HealthRepository.PERMISSIONS) },
+                                onManagePermissions = { permissionLauncher.launch(vm.permissions) },
                                 onOpenHealthConnect = ::openHealthConnect,
                                 appearance = appearance,
                                 onAppearance = vm.settings::updateAppearance,
                                 profile = profile,
+                                scoringProfile = scoringProfile,
                                 onProfile = vm::updateProfile,
+                                labsInMmol = labsInMmol,
+                                onLabsInMmol = vm.settings::setLabsInMmol,
                             )
                         }
                     }
@@ -113,6 +138,11 @@ class MainActivity : ComponentActivity() {
         val uri = Uri.parse(
             "market://details?id=${HealthRepository.PROVIDER_PACKAGE}&url=healthconnect%3A%2F%2Fonboarding"
         )
-        startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.android.vending").putExtra("overlay", true))
+        // Phones without the Play Store (or with it disabled) fall back to the web listing.
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.android.vending").putExtra("overlay", true))
+        }.recoverCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${HealthRepository.PROVIDER_PACKAGE}")))
+        }.onFailure { android.util.Log.w("Pulse", "No app can open the Health Connect listing", it) }
     }
 }

@@ -3,6 +3,7 @@ package com.shail.pulse.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,11 +17,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -28,13 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Insights
@@ -62,15 +62,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.shail.pulse.SyncStatus
-import com.shail.pulse.data.Appearance
-import com.shail.pulse.data.Profile
 import com.shail.pulse.coach.CoachViewModel
-import com.shail.pulse.ui.screens.CoachScreen
+import com.shail.pulse.data.Appearance
 import com.shail.pulse.data.DayDetail
 import com.shail.pulse.data.Goals
 import com.shail.pulse.data.History
+import com.shail.pulse.data.ImportRange
 import com.shail.pulse.data.Metric
+import com.shail.pulse.data.Profile
 import com.shail.pulse.data.Range
+import com.shail.pulse.ui.screens.CoachScreen
 import com.shail.pulse.ui.screens.MetricDetailScreen
 import com.shail.pulse.ui.screens.ProfileScreen
 import com.shail.pulse.ui.screens.TodayScreen
@@ -105,20 +106,34 @@ fun PulseApp(
     appearance: Appearance,
     onAppearance: (Appearance) -> Unit,
     profile: Profile,
+    scoringProfile: Profile,
     onProfile: ((Profile) -> Profile) -> Unit,
+    labsInMmol: Boolean,
+    onLabsInMmol: (Boolean) -> Unit,
+    historyAccess: Boolean,
+    newTypes: List<String>,
+    onNewTypes: (allow: Boolean) -> Unit,
+    importRange: ImportRange,
+    onImportRange: (ImportRange) -> Unit,
 ) {
     val coach: CoachViewModel = viewModel()
     val coachStatus by coach.status.collectAsStateWithLifecycle()
     val brief by coach.brief.collectAsStateWithLifecycle()
     val messages by coach.messages.collectAsStateWithLifecycle()
     val busy by coach.busy.collectAsStateWithLifecycle()
-    LaunchedEffect(history, goals) { coach.update(history, goals) }
+    LaunchedEffect(history, goals, scoringProfile) { coach.update(history, goals, scoringProfile) }
 
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var trendsRange by rememberSaveable { mutableStateOf(Range.WEEK) }
     var openMetric by rememberSaveable { mutableStateOf<Metric?>(null) }
     var detailRange by rememberSaveable { mutableStateOf(Range.WEEK) }
     var pendingQuestion by remember { mutableStateOf<String?>(null) }
+    // "All" disappears when the import range shrinks to a year or less.
+    val ranges = Range.available(history)
+    LaunchedEffect(ranges) {
+        if (trendsRange !in ranges) trendsRange = Range.YEAR
+        if (detailRange !in ranges) detailRange = Range.YEAR
+    }
     // Keep the last metric around so the exit animation has something to draw.
     var shownMetric by remember { mutableStateOf(openMetric) }
     if (openMetric != null) shownMetric = openMetric
@@ -151,6 +166,11 @@ fun PulseApp(
                     onOpenCoach = ::askCoach,
                     missingPermissions = missingPermissions,
                     onGrant = onManagePermissions,
+                    profile = scoringProfile,
+                    labsInMmol = labsInMmol,
+                    onOpenLabs = { tab = Tab.YOU },
+                    newTypes = if (missingPermissions == 0) newTypes else emptyList(),
+                    onNewTypes = onNewTypes,
                 )
                 Tab.COACH -> CoachScreen(
                     h = history, status = coachStatus, brief = brief, messages = messages, busy = busy,
@@ -169,6 +189,8 @@ fun PulseApp(
                     onOpenHealthConnect = onOpenHealthConnect,
                     appearance = appearance, onAppearance = onAppearance,
                     profile = profile, onProfile = onProfile,
+                    historyAccess = historyAccess, importRange = importRange, onImportRange = onImportRange,
+                    labsInMmol = labsInMmol, onLabsInMmol = onLabsInMmol,
                 )
             }
         }
@@ -198,7 +220,7 @@ fun PulseApp(
                         tab = Tab.TODAY
                     },
                     onAskCoach = ::askCoach,
-                    profile = profile, onProfile = onProfile,
+                    profile = profile, onProfile = onProfile, labsInMmol = labsInMmol,
                 )
             }
         }

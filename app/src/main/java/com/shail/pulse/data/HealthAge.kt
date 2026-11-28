@@ -19,8 +19,23 @@ data class Profile(
     val a1c: Double? = null,
     /** Latest LDL cholesterol from a blood test, in mg/dL. */
     val ldl: Int? = null,
+    /** Fasting plasma glucose from a blood test, in mg/dL. */
+    val fastingGlucose: Int? = null,
+    /** Fasting insulin from a blood test, in µIU/mL. */
+    val fastingInsulin: Double? = null,
+    /** Fasting triglycerides from a blood test, in mg/dL. */
+    val triglycerides: Int? = null,
+    /** HDL cholesterol from a blood test, in mg/dL. */
+    val hdl: Int? = null,
+    /** When the blood test was taken. Lab values only count from this day on. */
+    val labDate: LocalDate? = null,
 ) {
     val complete get() = birthYear != null && sex != null
+    val hasLabs get() = a1c != null || ldl != null || fastingGlucose != null || fastingInsulin != null ||
+        triglycerides != null || hdl != null
+
+    /** Whether lab results apply on [date]: only from the test day on, so they don't rewrite history. */
+    fun labsApplyOn(date: LocalDate) = labDate == null || !date.isBefore(labDate)
 }
 
 /** One input to Health Age. [years] is how much it moves you older (+) or younger (-). */
@@ -29,6 +44,8 @@ data class AgeFactor(
     val years: Double,
     val detail: String,
     val estimated: Boolean = false,
+    /** From blood test results rather than tracker data. */
+    val lab: Boolean = false,
 ) : Serializable
 
 data class HealthAge(
@@ -151,11 +168,12 @@ object HealthAgeModel {
         }
 
         val lifestyle = f.size
-        p.a1c?.let { a1c ->
-            f += AgeFactor("HbA1c", (GOMPERTZ * ln(1.2) * (a1c - 5.6)).coerceIn(0.0, 6.0), "${a1c.fmt1()}% from your lab results")
+        val labs = p.labsApplyOn(date)
+        p.a1c?.takeIf { labs }?.let { a1c ->
+            f += AgeFactor("HbA1c", (GOMPERTZ * ln(1.2) * (a1c - 5.6)).coerceIn(0.0, 6.0), "${a1c.fmt1()}% from your lab results", lab = true)
         }
-        p.ldl?.let { ldl ->
-            f += AgeFactor("LDL cholesterol", (GOMPERTZ * ln(1.07) * (ldl - 100) / 38.7).coerceIn(-0.5, 3.0), "$ldl mg/dL from your lab results")
+        p.ldl?.takeIf { labs }?.let { ldl ->
+            f += AgeFactor("LDL cholesterol", (GOMPERTZ * ln(1.07) * (ldl - 100) / 38.7).coerceIn(-0.5, 3.0), "$ldl mg/dL from your lab results", lab = true)
         }
 
         if (lifestyle < 2) return null
@@ -173,7 +191,10 @@ object HealthAgeModel {
         val then = (85L..95L).firstNotNullOfOrNull { h.healthAge[date.minusDays(it)] } ?: return null
         val elapsed = now.chronological - then.chronological
         if (elapsed <= 0) return null
-        return ((now.age - then.age) / elapsed).coerceIn(-1.0, 3.0)
+        // Labs entered part-way through the window would read as sudden ageing, so pace tracks the
+        // wearable markers only.
+        fun tracked(a: HealthAge) = a.age - a.factors.filter { it.lab }.sumOf { it.years }
+        return ((tracked(now) - tracked(then)) / elapsed).coerceIn(-1.0, 3.0)
     }
 
     private fun Double.fmt1() = String.format(java.util.Locale.US, "%.1f", this)

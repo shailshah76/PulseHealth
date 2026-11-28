@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shail.pulse.data.Goals
 import com.shail.pulse.data.History
+import com.shail.pulse.data.Profile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -57,9 +58,9 @@ class CoachViewModel : ViewModel() {
     }
 
     /** Feed in the latest data; regenerates the daily brief when the numbers that matter change. */
-    fun update(h: History, goals: Goals) {
+    fun update(h: History, goals: Goals, profile: Profile = Profile()) {
         // A few map lookups; cheap enough to do inline so a question asked right away has data.
-        val s = CoachSnapshot.from(h, goals)
+        val s = CoachSnapshot.from(h, goals, profile = profile)
         snapshot = s
         if (s.briefKey != briefKey) generateBrief(s)
     }
