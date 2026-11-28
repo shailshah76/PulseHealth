@@ -147,3 +147,7 @@ Health Connect read errors.
 Pulse is a personal wellness project, not a medical device. Recovery, Strain, Sleep and Health
 Age are estimates for general wellness only. Health Age is inspired by the metric Apple announced
 in September 2026, but uses Pulse's own research-based model, since Apple hasn't published theirs.
+
+## License
+
+Pulse is released under the [MIT License](LICENSE).
