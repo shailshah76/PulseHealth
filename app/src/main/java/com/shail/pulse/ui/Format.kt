@@ -2,16 +2,21 @@ package com.shail.pulse.ui
 
 import com.shail.pulse.data.Metric
 import java.text.NumberFormat
-import kotlin.math.abs
-import kotlin.math.roundToLong
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 private val intFormat = NumberFormat.getIntegerInstance(Locale.getDefault())
 private val timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+private val shortDateFormat = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+
+/** "Mar 4": the compact date used in rows and stats. */
+fun LocalDate.shortDate(): String = format(shortDateFormat)
 
 fun Number.grouped(): String = intFormat.format(this)
 
@@ -27,6 +32,8 @@ fun Double.oneDecimal(): String = String.format(Locale.getDefault(), "%.1f", thi
 
 fun Metric.format(v: Double): String = when {
     this == Metric.SLEEP -> Duration.ofMinutes((v * 60).roundToLong()).hoursMinutes()
+    // Skin temperature is a change from baseline, so always show its sign.
+    this == Metric.SKIN_TEMP -> (if (v > 0.05) "+" else if (v < -0.05) "−" else "") + abs(v).oneDecimal()
     decimals == 0 -> v.roundToLong().grouped()
     else -> v.oneDecimal()
 }

@@ -22,7 +22,13 @@ through Android AICore, so no health data is uploaded anywhere.
 - **Fast sync**: the last history is cached on disk, and later syncs use Health Connect's change
   log to re-read only the days that changed. The header shows when the data was last synced.
 - **Appearance**: Dark (default), Light or follow System, with optional Material You colors.
-- **Sample mode**: a generated year of data, so you can explore the app without a wearable.
+- **Import range**: choose how far back to read Health Connect: 30 days, 60 days, 1 year (default)
+  or a custom start date. Ranges over a year add an "All" view to Trends.
+- **Vitals and body**: blood oxygen, respiratory rate, skin temperature, blood pressure, body fat,
+  lean mass, total and resting energy, and blood glucose (with time in range for CGM users).
+- **Metabolic health**: enter fasting glucose, insulin, triglycerides and HDL from a blood test to
+  see HOMA-IR, the TyG index and the TG/HDL ratio as an estimate of insulin resistance.
+- **Sample mode**: generated data, so you can explore the app without a wearable.
 
 For how the code is organised and what each file does, see
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

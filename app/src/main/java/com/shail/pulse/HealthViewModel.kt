@@ -9,12 +9,19 @@ import com.shail.pulse.data.DayDetail
 import com.shail.pulse.data.Goals
 import com.shail.pulse.data.HealthRepository
 import com.shail.pulse.data.History
+import com.shail.pulse.data.ImportRange
+import com.shail.pulse.data.Profile
 import com.shail.pulse.data.SampleData
 import com.shail.pulse.data.Scores
-import com.shail.pulse.data.Profile
 import com.shail.pulse.data.Settings
 import com.shail.pulse.data.SyncStore
 import com.shail.pulse.data.mergedWith
+import com.shail.pulse.data.plusTypes
+import com.shail.pulse.data.withOlder
+import com.shail.pulse.data.trimmedTo
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -24,14 +31,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
 
 sealed interface UiState {
     data object Loading : UiState
     data class Unavailable(val updateRequired: Boolean) : UiState
     data object NeedsPermission : UiState
+    /** The first sync failed before anything could be shown. Polling keeps retrying. */
+    data object Failed : UiState
     data class Ready(val history: History, val refreshing: Boolean = false) : UiState
 }
 
@@ -52,6 +58,10 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
 
     val goals: StateFlow<Goals> = settings.goals
     val profile: StateFlow<Profile> = settings.profile
+
+    private val _scoringProfile = MutableStateFlow(settings.profile.value)
+    /** The profile scores are built with: in sample mode without real details, the sample person's. */
+    val scoringProfile: StateFlow<Profile> = _scoringProfile.asStateFlow()
 
     private val _missingPermissions = MutableStateFlow<Set<String>>(emptySet())
     val missingPermissions: StateFlow<Set<String>> = _missingPermissions.asStateFlow()
@@ -93,13 +103,16 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * [user] is true for pull-to-refresh, which shows the big spinner. [force] skips the change log
-     * and re-reads the whole year (used after permissions change).
+     * and re-reads the whole import range (used after permissions or the import range change).
      */
     fun refresh(user: Boolean = false, force: Boolean = false) {
-        if (loadJob?.isActive == true && !user && !force) return
+        // A sync already running will pick up everything; restarting it would throw its work away.
+        // The header's sync chip is already spinning, so the pull-to-refresh spinner isn't held open.
+        if (loadJob?.isActive == true && !force) return
+        val start = settings.import.value.start(LocalDate.now())
         if (settings.sampleMode) {
             _missingPermissions.value = emptySet()
-            run(user) { SampleData.history().also { show(it) } }
+            run(user) { SampleData.history(start).also { show(it) } }
             return
         }
         when (HealthRepository.sdkStatus(getApplication())) {
@@ -112,53 +125,109 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         run(user) {
-            val granted = runCatching { repo.grantedPermissions() }
-                .onFailure { android.util.Log.w("Pulse", "Could not read granted permissions", it) }
-                .getOrDefault(emptySet())
-            _missingPermissions.value = HealthRepository.PERMISSIONS - granted
-            if (granted.intersect(HealthRepository.PERMISSIONS).isEmpty()) {
+            val granted = repo.grantedPermissions()
+            _missingPermissions.value = repo.permissions - granted
+            android.util.Log.i("Pulse", "Health Connect access: ${granted.intersect(repo.permissions).size} of ${repo.permissions.size} types")
+            if (granted.intersect(repo.permissions).isEmpty()) {
                 _state.value = UiState.NeedsPermission
                 return@run
             }
+            // Just connected: swap onboarding for the loading screen while the first read runs.
+            if (_state.value == UiState.NeedsPermission) _state.value = UiState.Loading
             // Paint the cached copy straight away; the sync below then only fills in what changed.
-            if (raw == null) store.read()?.takeIf { !it.isSample }?.let { show(it) }
+            // Any cache is usable: extra older days are trimmed, missing ones are read below.
+            if (raw == null) store.read()?.takeIf { !it.isSample }?.let { show(it.trimmedTo(start)) }
 
             val today = LocalDate.now()
-            val token = store.changesToken
-            val cached = raw
-            val canIncrement = !force && cached != null && token != null && store.fullLoadDay == today
-            val change = if (canIncrement) repo.changesSince(token!!) else HealthRepository.Changes.Expired
             val t0 = SystemClock.elapsedRealtime()
-            when (change) {
-                is HealthRepository.Changes.None -> {
-                    store.changesToken = change.token
-                    android.util.Log.i("Pulse", "No changes since last sync")
+            val allowed = granted.intersect(repo.permissions)
+            val cached = raw?.takeIf { !it.isSample && !force }
+            val token = store.changesToken
+            if (cached == null || token == null) {
+                fullLoad(start, allowed)
+            } else {
+                // The full history is read once. From then on only new or edited data is read: the change
+                // log says which days changed, newly allowed types are fetched on their own, and a grown
+                // import range only reads the extra older days.
+                val newToken = repo.changesToken() ?: token
+                var h: History = cached
+                when (val change = repo.changesSince(token)) {
+                    is HealthRepository.Changes.None ->
+                        // Nothing changed, but a new day may have started since the last read.
+                        if (h.last.isBefore(today)) h = h.mergedWith(repo.loadSince(h.last))
+                    is HealthRepository.Changes.Since -> h = h.mergedWith(repo.loadSince(minOf(change.first, h.last)))
+                    // The log only lives ~30 days; re-read from just before the last successful sync.
+                    HealthRepository.Changes.Expired -> {
+                        val lastSync = store.syncedAt?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate() ?: start
+                        h = h.mergedWith(repo.loadSince(maxOf(start, minOf(lastSync.minusDays(1), h.last))))
+                    }
                 }
-                is HealthRepository.Changes.Since -> {
-                    val merged = cached!!.mergedWith(repo.loadSince(change.first))
-                    show(merged)
-                    store.write(merged)
-                    store.changesToken = change.token
-                    android.util.Log.i("Pulse", "Synced from ${change.first} in ${SystemClock.elapsedRealtime() - t0} ms")
+                // Newly allowed (or not yet finished) types: one at a time, each shown as soon as it's in.
+                val added = allowed - store.syncedTypes
+                val quickTypes = added - HealthRepository.SLOW_TYPES
+                if (quickTypes.isNotEmpty()) h = h.plusTypes(repo.loadSince(h.first, only = quickTypes))
+                for (type in added.intersect(HealthRepository.SLOW_TYPES)) {
+                    show(h)
+                    h = h.plusTypes(repo.loadSince(h.first, only = setOf(type)))
                 }
-                HealthRepository.Changes.Expired -> {
-                    // Take the token first so anything written while we read is caught next time.
-                    val newToken = repo.changesToken()
-                    if (cached == null) show(repo.loadHistory(days = 40))
-                    val full = repo.loadHistory()
-                    show(full)
-                    store.write(full)
-                    store.changesToken = newToken
-                    store.fullLoadDay = today
-                    android.util.Log.i("Pulse", "Full history loaded in ${SystemClock.elapsedRealtime() - t0} ms")
+                if (h.first.isAfter(start)) h = h.withOlder(repo.loadSince(start, until = h.first.minusDays(1)))
+                h = h.trimmedTo(start)
+                if (h !== cached) {
+                    show(h)
+                    store.write(h)
                 }
+                store.changesToken = newToken
+                store.syncedTypes = allowed
+                android.util.Log.i("Pulse", "Synced in ${SystemClock.elapsedRealtime() - t0} ms")
             }
             if (_selectedDate.value == today) loadDetail(today, force = true)
         }
     }
 
+    /**
+     * The one-time full read, in stages so the screen is never stuck waiting on the slow parts:
+     *  1. the last week (minus heart rate averages), enough for today's scores, shown in a few seconds;
+     *  2. the rest of the import range, merged in behind it;
+     *  3. the slow reads, average heart rate and total energy (~20 s each for a year), filled in last.
+     * The cache is saved after stage 2 with those types marked as not yet read, so if the app closes
+     * before stage 3 finishes the next sync picks them up on its own.
+     */
+    private suspend fun fullLoad(start: LocalDate, allowed: Set<String>) {
+        val t0 = SystemClock.elapsedRealtime()
+        // Take the token first so anything written while we read is caught next time.
+        val newToken = repo.changesToken()
+        val slow = HealthRepository.SLOW_TYPES.intersect(allowed)
+        val today = LocalDate.now()
+        val recentFrom = maxOf(start, today.minusDays(RECENT_DAYS - 1))
+        var h = repo.loadSince(recentFrom, skip = slow)
+        show(h)
+        android.util.Log.i("Pulse", "First screen after ${SystemClock.elapsedRealtime() - t0} ms")
+        if (start.isBefore(recentFrom)) {
+            h = h.withOlder(repo.loadSince(start, until = recentFrom.minusDays(1), skip = slow))
+            show(h)
+        }
+        store.write(h)
+        store.changesToken = newToken
+        store.syncedTypes = allowed - slow
+        android.util.Log.i("Pulse", "History from $start ready after ${SystemClock.elapsedRealtime() - t0} ms")
+        // One at a time, each shown as soon as it's in, rather than waiting for the slowest.
+        var done = allowed - slow
+        for (type in slow) {
+            h = h.plusTypes(repo.loadSince(start, only = setOf(type)))
+            show(h)
+            store.write(h)
+            done = done + type
+            store.syncedTypes = done
+        }
+        android.util.Log.i("Pulse", "Full history from $start loaded in ${SystemClock.elapsedRealtime() - t0} ms")
+    }
+
+    /** Bumped for every sync, so a cancelled sync's cleanup can't clear the flags of the one replacing it. */
+    private var generation = 0
+
     private fun run(user: Boolean, block: suspend () -> Unit) {
         loadJob?.cancel()
+        val gen = ++generation
         loadJob = viewModelScope.launch {
             val current = _state.value
             if (user && current is UiState.Ready) _state.value = current.copy(refreshing = true)
@@ -168,25 +237,35 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
                 val now = Instant.now()
                 store.syncedAt = now
                 _sync.value = SyncStatus(now, syncing = false)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                // A Health Connect hiccup must never crash the app; the next poll tries again.
+                android.util.Log.w("Pulse", "Sync failed", e)
+                if (_state.value == UiState.Loading) _state.value = UiState.Failed
             } finally {
-                _sync.value = _sync.value.copy(syncing = false)
-                (_state.value as? UiState.Ready)?.let { if (it.refreshing) _state.value = it.copy(refreshing = false) }
+                if (gen == generation) {
+                    _sync.value = _sync.value.copy(syncing = false)
+                    (_state.value as? UiState.Ready)?.let { if (it.refreshing) _state.value = it.copy(refreshing = false) }
+                }
             }
         }
     }
 
     private suspend fun show(history: History) {
-        val first = raw == null
+        val previous = raw
         raw = history
-        if (_selectedDate.value.isAfter(history.last) || _selectedDate.value.isBefore(history.first)) {
-            _selectedDate.value = history.last
-        }
+        val sel = _selectedDate.value
+        // Follow "today" across midnight if the user was looking at the latest day.
+        val followLatest = previous != null && sel == previous.last && history.last.isAfter(sel)
+        val moved = followLatest || sel.isAfter(history.last) || sel.isBefore(history.first)
+        if (moved) _selectedDate.value = history.last
         publish(history, goals.value)
-        if (first) loadDetail(_selectedDate.value)
+        if (previous == null || moved) loadDetail(_selectedDate.value)
     }
 
     private suspend fun publish(h: History, g: Goals) {
         val p = settings.profile.value.let { if (h.isSample && !it.complete) SampleData.profile else it }
+        _scoringProfile.value = p
         val scored = withContext(Dispatchers.Default) { Scores.apply(h, g, p) }
         // Only a pull-to-refresh shows the big spinner; background syncs just spin the sync chip.
         _state.value = UiState.Ready(scored, refreshing = (_state.value as? UiState.Ready)?.refreshing == true)
@@ -213,6 +292,45 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateProfile(transform: (Profile) -> Profile) = settings.updateProfile(transform)
 
+    val import: StateFlow<ImportRange> = settings.import
+
+    /**
+     * A shorter range just trims what's loaded. A longer one keeps the current data on screen while it
+     * re-reads from the new start, with the pull-to-refresh spinner showing progress.
+     */
+    fun setImportRange(r: ImportRange) {
+        if (r == settings.import.value) return
+        settings.updateImport(r)
+        val start = r.start(LocalDate.now())
+        val h = raw
+        // Before Health Connect is connected (onboarding) there is nothing loaded yet.
+        if (h == null || _state.value !is UiState.Ready) {
+            store.clear()
+            return
+        }
+        if (!h.first.isAfter(start)) {
+            loadJob?.cancel()
+            viewModelScope.launch {
+                val trimmed = h.trimmedTo(start)
+                show(trimmed)
+                if (!trimmed.isSample) store.write(trimmed)
+            }
+        } else {
+            // Only the extra older days are read; everything already loaded stays.
+            refresh(user = true)
+        }
+    }
+
+    /** Pulse was just connected for the first time, so there's nothing "new" to announce. */
+    fun onFirstConnect() {
+        if (_state.value == UiState.NeedsPermission) settings.markNewTypesSeen()
+    }
+
+    val labsInMmol: StateFlow<Boolean> = settings.labsInMmol
+
+    /** Health Connect permissions Pulse requests on this device. */
+    val permissions: Set<String> get() = repo.permissions
+
     fun setSampleMode(enabled: Boolean) {
         settings.sampleMode = enabled
         raw = null
@@ -223,6 +341,8 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val POLL_MS = 2 * 60_000L
+        /** Days read first on a fresh install, before the rest of the history. */
+        const val RECENT_DAYS = 7L
     }
 }
 

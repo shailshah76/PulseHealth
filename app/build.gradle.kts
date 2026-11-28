@@ -11,13 +11,28 @@ android {
         applicationId = "com.shail.pulse"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    // Release signing comes from ~/.gradle/gradle.properties (PULSE_RELEASE_*), never from the repo.
+    // Without those properties the release build is left unsigned.
+    val releaseStore = providers.gradleProperty("PULSE_RELEASE_STORE_FILE").orNull
+    signingConfigs {
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = providers.gradleProperty("PULSE_RELEASE_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("PULSE_RELEASE_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("PULSE_RELEASE_KEY_PASSWORD").get()
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

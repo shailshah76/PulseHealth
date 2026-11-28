@@ -30,11 +30,20 @@ relative to that folder.
    fills in immediately.
 3. It then asks Health Connect what changed since the last sync, using the saved **changes token**
    (`HealthRepository.changesSince`):
-   - **Nothing changed:** no data is re-read. Pulse only updates the "synced" time.
+   The full history is read **once**, on first run, in stages so the screen never waits on slow reads:
+   the last 7 days first (a fraction of a second), then the rest of the import range (a few seconds,
+   with all daily totals in one batched aggregate request), then the slow types in the background,
+   average heart rate and total energy (`HealthRepository.SLOW_TYPES`, ~20 s each for a year), each
+   shown as soon as it's in. If the app closes before they finish, the next sync reads just those.
+   After that, only new data is read:
+   - **Nothing changed:** no data is re-read, except the new day after midnight.
    - **Some records changed:** Pulse re-reads from the oldest changed day (`loadSince`), and
      `History.mergedWith` swaps those days into the cached history.
-   - **Token expired, first run, a new day, or permissions changed:** Pulse does a full reload.
-     It reads 40 days first so something appears quickly, then the full 365 days.
+   - **Token expired** (unused for ~30 days): Pulse re-reads from the day before the last sync.
+   - **Newly allowed data types:** only those types are read, over the whole range (`plusTypes`).
+   - **Import range grew:** only the extra older days are read (`withOlder`). A shorter range just
+     trims what's loaded (`trimmedTo`).
+   A sync that's already running is never restarted; pull-to-refresh just shows its spinner.
 4. The raw (unscored) history is written back to disk, and the UI receives a **scored** copy.
 
 ### Scoring
@@ -73,12 +82,13 @@ out its answer the same way.
 | File | What it does |
 |---|---|
 | `Models.kt` | Core data types. `Metric` lists every value Pulse tracks, with its unit, chart style, whether it's a daily total, and whether higher is better. Also defines `History` (daily series, nights, workouts, scores, Health Age), `SleepNight`, `Workout`, `DayDetail` and `Goals`. The history types are `Serializable` so they can be cached on disk. |
-| `HealthRepository.kt` | All Health Connect access. Reads daily totals in 60-day chunks, plus resting HR, HRV, weight, VO2 max, height, sleep sessions with stages, workouts and SpO2, all in parallel. Also gets intraday heart rate for one day, and the newest heart rate sample (the "data through" time). Wraps the changes API (`changesToken`, `changesSince`). Holds the permission list. |
-| `SyncStore.kt` | The on-disk cache (`history.bin`) and sync bookkeeping: the changes token, the day of the last full reload, and the last-synced time. `History.mergedWith()` swaps a freshly read range of days into the cached history. |
+| `HealthRepository.kt` | All Health Connect access. Reads daily totals in 60-day chunks, plus resting HR, HRV, weight, VO2 max, height, sleep sessions with stages, workouts, SpO2 and the 1.1 vitals, body and glucose records, all in parallel. Total and resting energy are summed from records (one source per day), because Health Connect's own totals are slow and pad missing time with estimates. Sleep sessions from different sources are de-duplicated and split nights joined (`buildNights`). Also gets intraday heart rate for one day, and the newest heart rate sample (the "data through" time). Wraps the changes API (`changesToken`, `changesSince`). Holds the permission list. |
+| `SyncStore.kt` | The on-disk cache (`history.bin`) and sync bookkeeping: the changes token, the data types the cache was read with, and the last-synced time. `History.mergedWith()` swaps a freshly read range of days into the cached history, and `trimmedTo()` drops days before the import start. The file starts with a cache version; an older cache is discarded and fully reloaded. |
 | `Scores.kt` | Sleep score, Recovery and Strain, plus the strain target for a given recovery and the text labels and advice for each score. Runs Health Age last. |
 | `HealthAge.kt` | Pulse's Health Age model. Turns VO2 max, resting HR, steps, sleep duration and regularity, HRV, BMI and optional HbA1c/LDL into years older or younger than your actual age. Effects come from published hazard ratios converted to years (risk roughly doubles every 8 years). Also calculates the 90-day pace of ageing. Defines `Profile`, `Sex`, `AgeFactor` and `HealthAge`. Each factor's research source is cited in its comments. |
-| `Periods.kt` | Groups days into chart buckets for each range (week, month, 3 months, year) and computes period stats: average, min, max, total, and change vs the previous period. `latest()` finds the most recent value. |
-| `Settings.kt` | Settings saved on the phone (SharedPreferences): goals, sample mode, appearance (`ThemeMode`, Material You toggle) and profile (birth year, sex, height, labs). Each one is exposed as a `StateFlow`. |
+| `Metabolic.kt` | Insulin resistance estimate from lab results: HOMA-IR, TyG index, TG/HDL ratio, fasting glucose and HbA1c, each with a level against published cut-offs. Lab values only count from the test date on. |
+| `Periods.kt` | Groups days into chart buckets for each range (week, month, 3 months, year, and "All" when more than a year is imported) and computes period stats: average, min, max, total, and change vs the previous period. `latest()` finds the most recent value. |
+| `Settings.kt` | Settings saved on the phone (SharedPreferences): goals, sample mode, appearance (`ThemeMode`, Material You toggle) profile (birth year, sex, height, dated lab results) and the import range (`ImportRange`). Each one is exposed as a `StateFlow`. |
 | `SampleData.kt` | Generates a realistic year of fake data (steps, sleep with stages, heart rate, HRV, VO2 max, workouts...) plus a sample profile, so the whole app works without a wearable. |
 
 ### `coach/`: the AI coach
@@ -109,7 +119,9 @@ out its answer the same way.
 |---|---|
 | `Cards.kt` | Basic pieces: `GlassCard` (the flat card used everywhere), icon badges, card headers, big numbers, small stats, metric tiles, legend dots, the staggered entrance animation, the segmented control, change chips, and recovery contributor rows. |
 | `Whoop.kt` | WHOOP-style pieces: the `Dial` ring gauge, the 0-21 `StrainGauge` with its target band, `StatRow` for key statistics, `SectionHeader`, the live `SyncChip` ("2M AGO", spins while syncing), and `ThinProgress`. |
-| `HealthAgeUi.kt` | The Health Age card, the younger/older chip, `FactorBars` (green bars to the left for younger, red to the right for older), and `ProfileEditor` (steppers for birth year, height and labs, plus a sex selector). |
+| `HealthAgeUi.kt` | The Health Age card, the younger/older chip, `FactorBars` (green bars to the left for younger, red to the right for older), `ProfileEditor` (birth year, sex, height) and `LabEditor` (test date and lab values). Tap any value to type it. |
+| `MetabolicUi.kt` | The Overview metabolic health card and the marker list on the You tab. |
+| `ImportPicker.kt` | The 30 days / 60 days / 1 year / Custom selector and its date picker, used on onboarding and the You tab. |
 | `Charts.kt` | Canvas charts: activity rings, weekly bars, the smooth area chart for intraday heart rate, the sleep hypnogram, segment bars, and the sleep stage colors. |
 | `TrendCharts.kt` | `TrendChart`, the interactive bar or line chart on Trends and detail screens (tap or drag to inspect, optional goal line), and `ScoreGauge`. |
 

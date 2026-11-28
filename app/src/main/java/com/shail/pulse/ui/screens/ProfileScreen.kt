@@ -1,5 +1,6 @@
 package com.shail.pulse.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,20 +35,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import android.os.Build
 import com.shail.pulse.data.Appearance
 import com.shail.pulse.data.Goals
-import com.shail.pulse.data.Profile
-import com.shail.pulse.ui.components.ProfileEditor
-import com.shail.pulse.data.ThemeMode
-import com.shail.pulse.ui.components.SegmentedControl
 import com.shail.pulse.data.History
+import com.shail.pulse.data.ImportRange
+import com.shail.pulse.data.Metabolic
 import com.shail.pulse.data.Metric
+import com.shail.pulse.data.Profile
+import com.shail.pulse.data.ThemeMode
 import com.shail.pulse.ui.components.EnterAnimated
 import com.shail.pulse.ui.components.GlassCard
 import com.shail.pulse.ui.components.IconBadge
+import com.shail.pulse.ui.components.ImportPicker
+import com.shail.pulse.ui.components.LabEditor
+import com.shail.pulse.ui.components.MarkerList
+import com.shail.pulse.ui.components.ProfileEditor
+import com.shail.pulse.ui.components.SegmentedControl
+import com.shail.pulse.ui.components.levelColor
 import com.shail.pulse.ui.grouped
 import com.shail.pulse.ui.theme.Pulse
+import java.time.LocalDate
 
 @Composable
 fun ProfileScreen(
@@ -62,6 +69,11 @@ fun ProfileScreen(
     onAppearance: (Appearance) -> Unit,
     profile: Profile,
     onProfile: ((Profile) -> Profile) -> Unit,
+    historyAccess: Boolean,
+    importRange: ImportRange,
+    onImportRange: (ImportRange) -> Unit,
+    labsInMmol: Boolean,
+    onLabsInMmol: (Boolean) -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Pulse.Bg)) {
         AmbientGlow(Pulse.Move[0])
@@ -83,6 +95,7 @@ fun ProfileScreen(
                     ProfileEditor(profile, h.heightCm, onProfile)
                 }
             },
+            { LabsCard(h, profile, onProfile, labsInMmol, onLabsInMmol) },
             { AppearanceCard(appearance, onAppearance) },
             {
                 GlassCard {
@@ -103,6 +116,24 @@ fun ProfileScreen(
                 GlassCard {
                     Text("Data", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
                     Spacer(Modifier.height(12.dp))
+                    Text("Import history from", style = MaterialTheme.typography.labelLarge, color = Pulse.TextHi)
+                    Text(
+                        "How far back Pulse reads Health Connect. Longer ranges take longer to sync the first time.",
+                        style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    ImportPicker(importRange, onImportRange)
+                    if (!historyAccess && !h.isSample && importRange.start(LocalDate.now()).isBefore(LocalDate.now().minusDays(30))) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Past data access is off, so Health Connect only shares about 30 days before you connected Pulse. " +
+                                "Turn it on under Manage access.",
+                            style = MaterialTheme.typography.labelSmall, color = Pulse.Weight[0],
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    HorizontalDivider(color = Pulse.Stroke)
+                    Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Sample data", style = MaterialTheme.typography.labelLarge, color = Pulse.TextHi)
@@ -155,6 +186,42 @@ fun ProfileScreen(
             sections.forEachIndexed { i, s -> item { EnterAnimated(i) { s() } } }
         }
         StatusBarScrim()
+    }
+}
+
+@Composable
+private fun LabsCard(
+    h: History,
+    profile: Profile,
+    onProfile: ((Profile) -> Profile) -> Unit,
+    mmol: Boolean,
+    onMmol: (Boolean) -> Unit,
+) {
+    val summary = Metabolic.summary(h, profile, mmol = mmol)
+    GlassCard(accent = if (summary != null) Pulse.Weight else null) {
+        Text("Lab results", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "From your latest blood test. Used to estimate insulin resistance and for Health Age.",
+            style = MaterialTheme.typography.labelMedium, color = Pulse.TextLo,
+        )
+        if (summary != null) {
+            Spacer(Modifier.height(14.dp))
+            Text(summary.headline.uppercase(), style = MaterialTheme.typography.labelMedium, color = levelColor(summary.level))
+            Spacer(Modifier.height(12.dp))
+            MarkerList(summary.markers)
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = Pulse.Stroke)
+        }
+        Spacer(Modifier.height(14.dp))
+        SegmentedControl(listOf(false, true), mmol, { if (it) "mmol/L" else "mg/dL" }, onMmol)
+        Spacer(Modifier.height(6.dp))
+        LabEditor(profile, onProfile, mmol)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Use fasting results (8+ hours without food). Pulse is not a medical device; talk to your doctor about your results.",
+            style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo,
+        )
     }
 }
 

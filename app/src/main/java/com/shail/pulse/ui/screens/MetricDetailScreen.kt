@@ -33,23 +33,25 @@ import com.shail.pulse.data.Bucket
 import com.shail.pulse.data.Goals
 import com.shail.pulse.data.History
 import com.shail.pulse.data.Metric
-import com.shail.pulse.data.Profile
-import com.shail.pulse.ui.components.FactorBars
-import com.shail.pulse.ui.components.ProfileEditor
 import com.shail.pulse.data.Periods
+import com.shail.pulse.data.Profile
 import com.shail.pulse.data.Range
 import com.shail.pulse.data.Scores
 import com.shail.pulse.data.SleepStage
 import com.shail.pulse.ui.components.BigValue
 import com.shail.pulse.ui.components.ContributorRow
+import com.shail.pulse.ui.components.FactorBars
 import com.shail.pulse.ui.components.GlassCard
+import com.shail.pulse.ui.components.LabEditor
 import com.shail.pulse.ui.components.LegendDot
+import com.shail.pulse.ui.components.ProfileEditor
 import com.shail.pulse.ui.components.SegmentBar
 import com.shail.pulse.ui.components.SegmentedControl
 import com.shail.pulse.ui.components.TrendChart
 import com.shail.pulse.ui.components.stageColor
 import com.shail.pulse.ui.displayUnit
 import com.shail.pulse.ui.format
+import com.shail.pulse.ui.grouped
 import com.shail.pulse.ui.hoursMinutes
 import com.shail.pulse.ui.theme.Pulse
 import java.time.Duration
@@ -58,6 +60,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun MetricDetailScreen(
@@ -71,6 +74,7 @@ fun MetricDetailScreen(
     onAskCoach: (String) -> Unit,
     profile: Profile,
     onProfile: ((Profile) -> Profile) -> Unit,
+    labsInMmol: Boolean = false,
 ) {
     val colors = Pulse.metric(metric)
     val buckets = Periods.buckets(h, metric, range)
@@ -96,8 +100,8 @@ fun MetricDetailScreen(
                     })
                 }
             }
-            if (metric == Metric.HEALTH_AGE && h.healthAge.isEmpty()) item { DetailsCard(h, profile, onProfile) }
-            item { SegmentedControl(Range.entries, range, { it.label }, onRange) }
+            if (metric == Metric.HEALTH_AGE && h.healthAge.isEmpty()) item { DetailsCard(h, profile, onProfile, labsInMmol) }
+            item { SegmentedControl(Range.available(h), range, { it.label }, onRange) }
             item {
                 GlassCard(accent = colors) {
                     val sel = selected?.let { buckets.getOrNull(it) }
@@ -125,14 +129,18 @@ fun MetricDetailScreen(
                         goal = goal,
                         selected = selected,
                         onSelect = { selected = it },
-                        labelEvery = Periods.labelEvery(range),
+                        labelEvery = Periods.labelEvery(range, buckets.size),
                         chartHeight = 210.dp,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text("Tap or drag on the chart to inspect", style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo)
                 }
             }
-            item { StatsGrid(metric, stats.average, stats.min, stats.max, stats.total, stats.daysWithData, range) }
+            item { StatsGrid(metric, stats.average, stats.min, stats.max, stats.total, stats.daysWithData, range.span(h)) }
+            if (metric == Metric.GLUCOSE || metric == Metric.GLUCOSE_TIR || metric == Metric.FASTING_GLUCOSE) {
+                item { GlucoseBreakdown(h, range) }
+            }
+            if (metric == Metric.BP_SYSTOLIC || metric == Metric.BP_DIASTOLIC) item { BloodPressureCard(h, range) }
             if (metric == Metric.SLEEP || metric == Metric.SLEEP_SCORE) item { SleepBreakdown(h, range) }
             if (metric == Metric.REST_SCORE) item { RestBreakdown(h, range) }
             if (metric == Metric.HEALTH_AGE) {
@@ -150,7 +158,7 @@ fun MetricDetailScreen(
                         FactorBars(age.factors)
                     }
                 }
-                if (h.healthAge.isNotEmpty()) item { DetailsCard(h, profile, onProfile) }
+                if (h.healthAge.isNotEmpty()) item { DetailsCard(h, profile, onProfile, labsInMmol) }
             }
             explainer(metric)?.let { text -> item { Explainer(text) } }
             item { HistoryList(h, metric, range, onOpenDay) }
@@ -165,14 +173,14 @@ private fun bucketTitle(b: Bucket, r: Range): String {
     return when (r) {
         Range.WEEK, Range.MONTH -> b.start.format(DateTimeFormatter.ofPattern("EEEE, MMM d", l))
         Range.QUARTER -> "Week of " + b.start.format(DateTimeFormatter.ofPattern("MMM d", l)) + " · daily avg"
-        Range.YEAR -> b.start.format(DateTimeFormatter.ofPattern("MMMM yyyy", l)) + " · daily avg"
+        Range.YEAR, Range.ALL -> b.start.format(DateTimeFormatter.ofPattern("MMMM yyyy", l)) + " · daily avg"
     }
 }
 
 @Composable
 private fun StatsGrid(
     m: Metric, avg: Double?, min: com.shail.pulse.data.DayValue?, max: com.shail.pulse.data.DayValue?,
-    total: Double, days: Int, r: Range,
+    total: Double, days: Int, span: Long,
 ) {
     val fmt = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
     GlassCard {
@@ -187,7 +195,7 @@ private fun StatsGrid(
             } else {
                 Stat("Average", avg?.let { m.format(it) } ?: "--", m.displayUnit.ifEmpty { null }, Modifier.weight(1f))
             }
-            Stat("Days tracked", "$days", "of ${r.days}", Modifier.weight(1f))
+            Stat("Days tracked", "$days", "of $span", Modifier.weight(1f))
         }
     }
 }
@@ -204,7 +212,7 @@ private fun Stat(label: String, value: String, sub: String?, modifier: Modifier)
 
 @Composable
 private fun SleepBreakdown(h: History, r: Range) {
-    val nights = h.nights.values.filter { !it.wakeDate.isBefore(h.last.minusDays(r.days - 1)) && it.hasStages }
+    val nights = h.nights.values.filter { !it.wakeDate.isBefore(h.last.minusDays(r.span(h) - 1)) && it.hasStages }
     if (nights.isEmpty()) return
     val zone = ZoneId.systemDefault()
     fun avgMin(sel: (com.shail.pulse.data.SleepNight) -> Long) = nights.map(sel).average().toLong()
@@ -245,7 +253,7 @@ private fun SleepBreakdown(h: History, r: Range) {
 
 @Composable
 private fun RestBreakdown(h: History, r: Range) {
-    val scores = h.rest.filterKeys { !it.isBefore(h.last.minusDays(r.days - 1)) }.values
+    val scores = h.rest.filterKeys { !it.isBefore(h.last.minusDays(r.span(h) - 1)) }.values
     if (scores.isEmpty()) return
     val byName = scores.flatMap { it.contributors }.groupBy { it.name }
     GlassCard(accent = Pulse.Rest) {
@@ -295,7 +303,74 @@ private fun explainer(m: Metric): String? = when (m) {
         "A higher value than your usual generally means better recovery."
     Metric.RESTING_HR -> "Resting heart rate is typically lowest during sleep. A value noticeably above your usual " +
         "can signal stress, illness, alcohol or incomplete recovery."
+    Metric.SPO2 -> "Blood oxygen (SpO2) is how saturated your blood is with oxygen, usually measured overnight. " +
+        "95-100% is typical. A dip below your usual, especially with a higher respiratory rate, can be an early sign of illness."
+    Metric.RESP_RATE -> "Respiratory rate is breaths per minute, measured while you sleep. Most adults sit between 12 and 20 " +
+        "and it's very stable from night to night, so a jump of 1-2 above your usual is worth noticing."
+    Metric.SKIN_TEMP -> "Skin temperature is shown as the change from your tracker's own baseline, in °C. Small swings are " +
+        "normal; a rise of 0.5°C or more for a night or two can come with illness, alcohol, a hot room or the menstrual cycle."
+    Metric.BP_SYSTOLIC, Metric.BP_DIASTOLIC -> "Blood pressure readings come from a cuff app writing to Health Connect. " +
+        "Under 120/80 mmHg is normal, 120-129 systolic is elevated, and 130/80 or higher is high. Measure seated, after a few " +
+        "minutes of rest, at the same time of day."
+    Metric.BODY_FAT -> "Body fat percentage, usually from a smart scale. Scales read differently, so the trend matters more " +
+        "than any single number."
+    Metric.LEAN_MASS -> "Lean mass is everything that isn't fat: muscle, bone, organs and water. Holding or growing it while " +
+        "losing weight is a good sign."
+    Metric.TOTAL_KCAL -> "Total energy is everything you burned: resting energy plus active energy."
+    Metric.BMR -> "Resting energy (basal metabolic rate) is what your body burns at rest to stay alive."
+    Metric.GLUCOSE -> "Daily average glucose from a continuous glucose monitor or meter writing to Health Connect. " +
+        "Steady readings with small swings after meals point to good metabolic health."
+    Metric.FASTING_GLUCOSE -> "Fasting glucose is measured after 8+ hours without food. Under 100 mg/dL is normal and 100-125 is " +
+        "the prediabetes range. Pulse uses it with fasting insulin or triglycerides from your labs to estimate insulin resistance."
+    Metric.GLUCOSE_TIR -> "Time in range is the share of continuous glucose readings between 70 and 180 mg/dL. Over 70% is the " +
+        "clinical target for people with diabetes; people without diabetes usually spend 95% or more in range."
     else -> null
+}
+
+@Composable
+private fun GlucoseBreakdown(h: History, r: Range) {
+    val from = h.last.minusDays(r.span(h) - 1)
+    val days = h.glucose.filterKeys { !it.isBefore(from) }.values
+    if (days.isEmpty()) return
+    val cgm = days.filter { it.inRangePct != null }
+    GlassCard(accent = Pulse.Weight) {
+        Text("Glucose summary", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+        Spacer(Modifier.height(14.dp))
+        Row {
+            Stat("Average", days.map { it.avg }.average().roundToInt().toString(), "mg/dL", Modifier.weight(1f))
+            Stat("Readings", days.sumOf { it.readings }.grouped(), "${days.size} days", Modifier.weight(1f))
+        }
+        if (cgm.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Row {
+                Stat("In range", "${cgm.map { it.inRangePct!! }.average().roundToInt()}%", "70-180 mg/dL", Modifier.weight(1f))
+                val cv = cgm.mapNotNull { it.cvPct }.takeIf { it.isNotEmpty() }?.average()
+                Stat("Variability", cv?.let { "${it.roundToInt()}%" } ?: "--", if (cv != null && cv < 36) "Stable (under 36%)" else "CV", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(16.dp))
+            Row {
+                Stat("Lowest", cgm.minOf { it.min }.roundToInt().toString(), "mg/dL", Modifier.weight(1f))
+                Stat("Highest", cgm.maxOf { it.max }.roundToInt().toString(), "mg/dL", Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Blood pressure reads as a pair, so either half's detail shows both together. */
+@Composable
+private fun BloodPressureCard(h: History, r: Range) {
+    val from = h.last.minusDays(r.span(h) - 1)
+    fun avg(m: Metric) = h.series[m].orEmpty().filterKeys { !it.isBefore(from) }.values.takeIf { it.isNotEmpty() }?.average()
+    val sys = avg(Metric.BP_SYSTOLIC) ?: return
+    val dia = avg(Metric.BP_DIASTOLIC) ?: return
+    val (label, colors) = bpCategory(sys, dia)
+    GlassCard(accent = Pulse.Heart) {
+        Text("Average blood pressure", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+        Spacer(Modifier.height(10.dp))
+        BigValue("${sys.roundToInt()}/${dia.roundToInt()}", "mmHg", size = 36)
+        Spacer(Modifier.height(8.dp))
+        Pill(label, colors)
+    }
 }
 
 @Composable
@@ -310,7 +385,7 @@ private fun Explainer(text: String) {
 @Composable
 private fun HistoryList(h: History, m: Metric, r: Range, onOpenDay: (LocalDate) -> Unit) {
     val data = h.series[m].orEmpty()
-    val days = (0 until minOf(r.days, 60)).map { h.last.minusDays(it) }.filter { data[it] != null }
+    val days = (0 until minOf(r.span(h), 60)).map { h.last.minusDays(it) }.filter { data[it] != null }
     if (days.isEmpty()) return
     val max = days.maxOf { data.getValue(it) }.coerceAtLeast(1e-6)
     val colors = Pulse.metric(m)
@@ -349,7 +424,7 @@ private fun HistoryList(h: History, m: Metric, r: Range, onOpenDay: (LocalDate) 
 }
 
 @Composable
-private fun DetailsCard(h: History, profile: Profile, onProfile: ((Profile) -> Profile) -> Unit) {
+private fun DetailsCard(h: History, profile: Profile, onProfile: ((Profile) -> Profile) -> Unit, mmol: Boolean) {
     GlassCard {
         Text("YOUR DETAILS", style = MaterialTheme.typography.labelMedium, color = Pulse.TextHi)
         Spacer(Modifier.height(4.dp))
@@ -360,5 +435,8 @@ private fun DetailsCard(h: History, profile: Profile, onProfile: ((Profile) -> P
         )
         Spacer(Modifier.height(6.dp))
         ProfileEditor(profile, h.heightCm, onProfile)
+        Spacer(Modifier.height(14.dp))
+        Text("LAB RESULTS", style = MaterialTheme.typography.labelMedium, color = Pulse.TextHi)
+        LabEditor(profile, onProfile, mmol)
     }
 }

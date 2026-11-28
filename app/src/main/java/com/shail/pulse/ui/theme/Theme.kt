@@ -15,15 +15,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import com.shail.pulse.data.Appearance
-import com.shail.pulse.data.Metric
-import com.shail.pulse.data.ThemeMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.shail.pulse.data.Appearance
+import com.shail.pulse.data.Metric
+import com.shail.pulse.data.ThemeMode
 
 /** Every colour Pulse draws with. Swapped as a whole when the appearance changes. */
 @Immutable
@@ -200,7 +200,12 @@ object Pulse {
         Metric.DISTANCE -> Distance
         Metric.RESTING_HR, Metric.AVG_HR -> Heart
         Metric.HRV -> Hrv
-        Metric.WEIGHT -> Weight
+        Metric.WEIGHT, Metric.BODY_FAT, Metric.LEAN_MASS -> Weight
+        Metric.TOTAL_KCAL, Metric.BMR -> Move
+        Metric.BP_SYSTOLIC, Metric.BP_DIASTOLIC -> Heart
+        Metric.SPO2, Metric.RESP_RATE -> Oxygen
+        Metric.SKIN_TEMP -> Move
+        Metric.GLUCOSE, Metric.FASTING_GLUCOSE, Metric.GLUCOSE_TIR -> Distance
     }
 
     /** Red -> amber -> green as a score rises. */

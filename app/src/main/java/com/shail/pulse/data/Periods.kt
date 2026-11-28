@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 enum class Range(val label: String, val days: Long, val caption: String) {
@@ -11,6 +12,18 @@ enum class Range(val label: String, val days: Long, val caption: String) {
     MONTH("Month", 30, "Last 30 days"),
     QUARTER("3 Months", 91, "Last 3 months"),
     YEAR("Year", 365, "Last 12 months"),
+    /** Everything imported. Only offered when the history is longer than a year. */
+    ALL("All", 0, "All time"),
+    ;
+
+    /** Number of days this range covers in [h]. */
+    fun span(h: History): Long =
+        if (this == ALL) ChronoUnit.DAYS.between(h.first, h.last) + 1 else days
+
+    companion object {
+        fun available(h: History): List<Range> =
+            if (ALL.span(h) > YEAR.days + 31) entries else entries - ALL
+    }
 }
 
 /** One bar / point on a trend chart. [value] is the daily average of days that have data. */
@@ -30,6 +43,7 @@ data class PeriodStats(
 object Periods {
     private val locale get() = Locale.getDefault()
     private val dayMonth get() = DateTimeFormatter.ofPattern("MMM d", locale)
+    private val monthYear get() = DateTimeFormatter.ofPattern("MMM yy", locale)
 
     fun buckets(h: History, m: Metric, r: Range, end: LocalDate = h.last): List<Bucket> {
         val data = h.series[m].orEmpty()
@@ -57,17 +71,29 @@ object Periods {
                 val to = minOf(ym.atEndOfMonth(), end)
                 Bucket(from, to, avg(from, to), ym.month.getDisplayName(TextStyle.NARROW, locale))
             }
+            Range.ALL -> {
+                val firstMonth = YearMonth.from(h.first)
+                val months = ChronoUnit.MONTHS.between(firstMonth, YearMonth.from(end))
+                (months downTo 0).map { i ->
+                    val ym = YearMonth.from(end).minusMonths(i)
+                    val from = maxOf(ym.atDay(1), h.first)
+                    val to = minOf(ym.atEndOfMonth(), end)
+                    Bucket(from, to, avg(from, to), ym.format(monthYear))
+                }
+            }
         }
     }
 
     fun stats(h: History, m: Metric, r: Range, end: LocalDate = h.last): PeriodStats {
         val data = h.series[m].orEmpty()
-        fun window(endDay: LocalDate) = (0 until r.days).mapNotNull { i ->
+        val days = r.span(h)
+        fun window(endDay: LocalDate) = (0 until days).mapNotNull { i ->
             val d = endDay.minusDays(i)
             data[d]?.let { DayValue(d, it) }
         }
         val cur = window(end)
-        val prev = window(end.minusDays(r.days))
+        // "All time" has no period before it to compare with.
+        val prev = if (r == Range.ALL) emptyList() else window(end.minusDays(days))
         // Today is still in progress, so it would drag down averages and minimums of daily totals.
         val complete = if (m.additive) cur.filter { it.date != LocalDate.now() } else cur
         return PeriodStats(
@@ -86,10 +112,11 @@ object Periods {
         return data.filterKeys { !it.isAfter(end) }.maxByOrNull { it.key }?.let { DayValue(it.key, it.value) }
     }
 
-    fun labelEvery(r: Range) = when (r) {
+    fun labelEvery(r: Range, buckets: Int = 0) = when (r) {
         Range.WEEK -> 1
         Range.MONTH -> 7
         Range.QUARTER -> 4
         Range.YEAR -> 1
+        Range.ALL -> ((buckets + 5) / 6).coerceAtLeast(1)
     }
 }
