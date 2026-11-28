@@ -59,7 +59,7 @@ class SyncStore(context: Context) {
 
     private companion object {
         /** Bump whenever [History] or anything it holds changes shape. */
-        const val CACHE_VERSION = 3
+        const val CACHE_VERSION = 4
     }
 }
 

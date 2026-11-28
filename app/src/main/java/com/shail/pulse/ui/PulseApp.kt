@@ -72,12 +72,17 @@ import com.shail.pulse.data.Metric
 import com.shail.pulse.data.Profile
 import com.shail.pulse.data.Range
 import com.shail.pulse.ui.screens.CoachScreen
+import com.shail.pulse.ui.screens.MetabolicScreen
 import com.shail.pulse.ui.screens.MetricDetailScreen
+import com.shail.pulse.ui.screens.VitalsScreen
 import com.shail.pulse.ui.screens.ProfileScreen
 import com.shail.pulse.ui.screens.TodayScreen
 import com.shail.pulse.ui.screens.TrendsScreen
 import com.shail.pulse.ui.theme.Pulse
 import java.time.LocalDate
+
+/** Full screens opened from Overview or You, drawn over the tabs. */
+enum class SubScreen { VITALS, METABOLIC }
 
 enum class Tab(val label: String, val icon: ImageVector) {
     TODAY("Overview", Icons.Rounded.Home),
@@ -111,6 +116,7 @@ fun PulseApp(
     labsInMmol: Boolean,
     onLabsInMmol: (Boolean) -> Unit,
     historyAccess: Boolean,
+    pending: Set<String>,
     newTypes: List<String>,
     onNewTypes: (allow: Boolean) -> Unit,
     importRange: ImportRange,
@@ -128,6 +134,9 @@ fun PulseApp(
     var openMetric by rememberSaveable { mutableStateOf<Metric?>(null) }
     var detailRange by rememberSaveable { mutableStateOf(Range.WEEK) }
     var pendingQuestion by remember { mutableStateOf<String?>(null) }
+    var sub by rememberSaveable { mutableStateOf<SubScreen?>(null) }
+    var shownSub by remember { mutableStateOf(sub) }
+    if (sub != null) shownSub = sub
     // "All" disappears when the import range shrinks to a year or less.
     val ranges = Range.available(history)
     LaunchedEffect(ranges) {
@@ -149,11 +158,13 @@ fun PulseApp(
     fun askCoach(q: String?) {
         pendingQuestion = q
         openMetric = null
+        sub = null
         tab = Tab.COACH
     }
 
+    BackHandler(enabled = openMetric == null && sub == null && tab != Tab.TODAY) { tab = Tab.TODAY }
+    BackHandler(enabled = openMetric == null && sub != null) { sub = null }
     BackHandler(enabled = openMetric != null) { openMetric = null }
-    BackHandler(enabled = openMetric == null && tab != Tab.TODAY) { tab = Tab.TODAY }
 
     Box(Modifier.fillMaxSize().background(Pulse.Bg)) {
         Crossfade(tab, label = "tab") { t ->
@@ -168,7 +179,9 @@ fun PulseApp(
                     onGrant = onManagePermissions,
                     profile = scoringProfile,
                     labsInMmol = labsInMmol,
-                    onOpenLabs = { tab = Tab.YOU },
+                    onOpenLabs = { sub = SubScreen.METABOLIC },
+                    onOpenVitals = { sub = SubScreen.VITALS },
+                    pending = pending,
                     newTypes = if (missingPermissions == 0) newTypes else emptyList(),
                     onNewTypes = onNewTypes,
                 )
@@ -191,17 +204,33 @@ fun PulseApp(
                     profile = profile, onProfile = onProfile,
                     historyAccess = historyAccess, importRange = importRange, onImportRange = onImportRange,
                     labsInMmol = labsInMmol, onLabsInMmol = onLabsInMmol,
+                    onOpenMetabolic = { sub = SubScreen.METABOLIC },
                 )
             }
         }
 
         AnimatedVisibility(
-            visible = openMetric == null && !imeOpen,
+            visible = openMetric == null && sub == null && !imeOpen,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             BottomBar(tab) { tab = it }
+        }
+
+        AnimatedVisibility(
+            visible = sub != null,
+            enter = slideInHorizontally { it } + fadeIn(),
+            exit = slideOutHorizontally { it } + fadeOut(),
+        ) {
+            when (shownSub) {
+                SubScreen.VITALS -> VitalsScreen(history, onBack = { sub = null }, onOpenMetric = { open(it) })
+                SubScreen.METABOLIC -> MetabolicScreen(
+                    history, profile, scoringProfile, onProfile, labsInMmol, onLabsInMmol,
+                    onBack = { sub = null }, onOpenMetric = { open(it) },
+                )
+                null -> Unit
+            }
         }
 
         AnimatedVisibility(
@@ -217,6 +246,7 @@ fun PulseApp(
                     onOpenDay = { d ->
                         onDate(d)
                         openMetric = null
+                        sub = null
                         tab = Tab.TODAY
                     },
                     onAskCoach = ::askCoach,

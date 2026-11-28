@@ -539,6 +539,8 @@ class HealthRepository(context: Context) {
             cvPct = if (values.size >= 3 && mean > 0) sd / mean * 100 else null,
             inRangePct = if (cgm) values.count { it in 70.0..180.0 } * 100.0 / values.size else null,
             readings = values.size,
+            lowPct = if (cgm) values.count { it < 70.0 } * 100.0 / values.size else null,
+            highPct = if (cgm) values.count { it > 180.0 } * 100.0 / values.size else null,
         )
     }
 
@@ -574,6 +576,9 @@ class HealthRepository(context: Context) {
             BodyFatRecord::class, LeanBodyMassRecord::class, TotalCaloriesBurnedRecord::class,
             BasalMetabolicRateRecord::class,
         )
+
+        val HEART_RATE_PERMISSION = HealthPermission.getReadPermission(HeartRateRecord::class)
+        val TOTAL_ENERGY_PERMISSION = HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class)
 
         /** Types that take ~20 s for a year of data. A fresh install reads them after everything else. */
         val SLOW_TYPES = setOf(

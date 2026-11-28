@@ -21,7 +21,13 @@ through Android AICore, so no health data is uploaded anywhere.
   changes.
 - **Fast sync**: the last history is cached on disk, and later syncs use Health Connect's change
   log to re-read only the days that changed. The header shows when the data was last synced.
-- **Appearance**: Dark (default), Light or follow System, with optional Material You colors.
+- **Context on every number**: each metric shows where it sits in your own 30-day normal range, a
+  status ("Above your normal"), a plain-language takeaway, and how it compares with typical adults.
+- **Vitals & body and Metabolic screens**: a nightly vitals check that flags 2+ unusual vitals
+  together, skin temperature, blood pressure on the AHA bands, weight split into fat and lean, lab
+  markers on their cut-off gauges, CGM time in range, and typed lab entry.
+- **Appearance**: Dark (Midnight, Black or Slate), Light (Cloud or Sand) or follow System, five accent
+  colours, and optional Material You colors.
 - **Import range**: choose how far back to read Health Connect: 30 days, 60 days, 1 year (default)
   or a custom start date. Ranges over a year add an "All" view to Trends.
 - **Vitals and body**: blood oxygen, respiratory rate, skin temperature, blood pressure, body fat,

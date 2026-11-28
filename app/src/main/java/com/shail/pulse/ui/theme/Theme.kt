@@ -21,7 +21,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.shail.pulse.data.Accent
 import com.shail.pulse.data.Appearance
+import com.shail.pulse.data.DarkStyle
+import com.shail.pulse.data.LightStyle
 import com.shail.pulse.data.Metric
 import com.shail.pulse.data.ThemeMode
 
@@ -131,6 +134,62 @@ val LightPalette = PulsePalette(
     scoreFair = listOf(Color(0xFFD69200), Color(0xFFEA7224)),
     scorePoor = listOf(Color(0xFFE5484D), Color(0xFFE8264F)),
 )
+
+/** Pure black for OLED screens: saves battery and makes the neon accents pop. */
+val OledPalette = DarkPalette.copy(
+    bg = Color(0xFF000000),
+    surface = Color(0xFF0B0C10),
+    surfaceHi = Color(0xFF15171D),
+    stroke = Color(0x14FFFFFF),
+    well = Color(0x66000000),
+    onAccent = Color(0xFF000000),
+)
+
+/** A softer navy-slate dark. */
+val SlatePalette = DarkPalette.copy(
+    bg = Color(0xFF0E1320),
+    surface = Color(0xFF161D2D),
+    surfaceHi = Color(0xFF202839),
+    stroke = Color(0x17FFFFFF),
+    textMid = Color(0xFFA3ADC2),
+    textLo = Color(0xFF6A7591),
+    onAccent = Color(0xFF0E1320),
+)
+
+/** A warm paper-toned light. */
+val SandPalette = LightPalette.copy(
+    bg = Color(0xFFF4EFE6),
+    surface = Color(0xFFFFFCF6),
+    surfaceHi = Color(0xFFF2ECE1),
+    stroke = Color(0x16000000),
+    textHi = Color(0xFF1E1A15),
+    textMid = Color(0xFF5B5247),
+    textLo = Color(0xFF948A7C),
+    well = Color(0xB3FFFCF6),
+)
+
+fun palette(dark: Boolean, a: Appearance): PulsePalette {
+    val base = if (dark) when (a.darkStyle) {
+        DarkStyle.MIDNIGHT -> DarkPalette
+        DarkStyle.OLED -> OledPalette
+        DarkStyle.SLATE -> SlatePalette
+    } else when (a.lightStyle) {
+        LightStyle.CLOUD -> LightPalette
+        LightStyle.SAND -> SandPalette
+    }
+    return base.withAccent(a.accent)
+}
+
+/** The accent pair for [a], deepened on light backgrounds so text and strokes keep their contrast. */
+fun accentColors(a: Accent, dark: Boolean): List<Color> = when (a) {
+    Accent.TEAL -> if (dark) DarkPalette.rest else LightPalette.rest
+    Accent.BLUE -> if (dark) listOf(Color(0xFF4F9DFF), Color(0xFF38BDF8)) else listOf(Color(0xFF2F74E8), Color(0xFF0B95D3))
+    Accent.VIOLET -> if (dark) listOf(Color(0xFF9D8BFF), Color(0xFFC084FC)) else listOf(Color(0xFF6743EE), Color(0xFFA14FF0))
+    Accent.ORANGE -> if (dark) listOf(Color(0xFFFF9F45), Color(0xFFFF6B6B)) else listOf(Color(0xFFE2620F), Color(0xFFE5484D))
+    Accent.LIME -> if (dark) listOf(Color(0xFFB6F04A), Color(0xFF2EE59D)) else listOf(Color(0xFF4E8A0A), Color(0xFF0E9F68))
+}
+
+fun PulsePalette.withAccent(a: Accent) = copy(rest = accentColors(a, isDark))
 
 /**
  * Material You: neutrals and the brand accent come from the wallpaper-based [ColorScheme], while
@@ -245,7 +304,7 @@ fun PulseTheme(appearance: Appearance = Appearance(), content: @Composable () ->
     }
     val dynamic = appearance.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
-    val base = if (dark) DarkPalette else LightPalette
+    val base = palette(dark, appearance)
     val scheme = when {
         dynamic && dark -> dynamicDarkColorScheme(context)
         dynamic -> dynamicLightColorScheme(context)

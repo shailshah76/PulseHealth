@@ -70,6 +70,10 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
     private val _sync = MutableStateFlow(SyncStatus(store.syncedAt, syncing = false))
     val sync: StateFlow<SyncStatus> = _sync.asStateFlow()
 
+    private val _pending = MutableStateFlow<Set<String>>(emptySet())
+    /** Slow data types still being read in the background; their cards show placeholders meanwhile. */
+    val pending: StateFlow<Set<String>> = _pending.asStateFlow()
+
     private var raw: History? = null
     private var loadJob: Job? = null
     private var detailJob: Job? = null
@@ -166,9 +170,16 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
                 val added = allowed - store.syncedTypes
                 val quickTypes = added - HealthRepository.SLOW_TYPES
                 if (quickTypes.isNotEmpty()) h = h.plusTypes(repo.loadSince(h.first, only = quickTypes))
-                for (type in added.intersect(HealthRepository.SLOW_TYPES)) {
-                    show(h)
-                    h = h.plusTypes(repo.loadSince(h.first, only = setOf(type)))
+                val slowAdded = added.intersect(HealthRepository.SLOW_TYPES)
+                _pending.value = slowAdded
+                try {
+                    for (type in slowAdded) {
+                        show(h)
+                        h = h.plusTypes(repo.loadSince(h.first, only = setOf(type)))
+                        _pending.value = _pending.value - type
+                    }
+                } finally {
+                    _pending.value = emptySet()
                 }
                 if (h.first.isAfter(start)) h = h.withOlder(repo.loadSince(start, until = h.first.minusDays(1)))
                 h = h.trimmedTo(start)
@@ -212,12 +223,18 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
         android.util.Log.i("Pulse", "History from $start ready after ${SystemClock.elapsedRealtime() - t0} ms")
         // One at a time, each shown as soon as it's in, rather than waiting for the slowest.
         var done = allowed - slow
-        for (type in slow) {
-            h = h.plusTypes(repo.loadSince(start, only = setOf(type)))
-            show(h)
-            store.write(h)
-            done = done + type
-            store.syncedTypes = done
+        _pending.value = slow
+        try {
+            for (type in slow) {
+                h = h.plusTypes(repo.loadSince(start, only = setOf(type)))
+                _pending.value = _pending.value - type
+                show(h)
+                store.write(h)
+                done = done + type
+                store.syncedTypes = done
+            }
+        } finally {
+            _pending.value = emptySet()
         }
         android.util.Log.i("Pulse", "Full history from $start loaded in ${SystemClock.elapsedRealtime() - t0} ms")
     }

@@ -134,30 +134,6 @@ fun MiniStat(label: String, value: String, color: Color = Pulse.TextHi) {
 }
 
 @Composable
-fun MetricTile(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    unit: String,
-    colors: List<Color>,
-    modifier: Modifier = Modifier,
-    footnote: String? = null,
-    onClick: (() -> Unit)? = null,
-) {
-    GlassCard(modifier, accent = colors, padding = 18.dp, onClick = onClick) {
-        IconBadge(icon, colors)
-        Spacer(Modifier.padding(top = 14.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Pulse.TextMid)
-        Spacer(Modifier.padding(top = 4.dp))
-        BigValue(value, unit, size = 26)
-        if (footnote != null) {
-            Spacer(Modifier.padding(top = 4.dp))
-            Text(footnote, style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo)
-        }
-    }
-}
-
-@Composable
 fun LegendDot(color: Color, label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
