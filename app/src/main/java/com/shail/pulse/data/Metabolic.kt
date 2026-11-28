@@ -174,5 +174,34 @@ object Metabolic {
         return MetabolicSummary(headline, level, primary, out, missing, sourceLabel)
     }
 
+    /** One band of a marker's gauge, in the marker's own units (mg/dL for glucose). */
+    data class ZoneBand(val from: Double, val to: Double, val level: MarkerLevel)
+
+    /** The cut-offs each marker is judged on, as gauge bands. Mirrors the levels in [summary]. */
+    fun zones(kind: MarkerKind): List<ZoneBand> {
+        fun z(vararg cuts: Double) = listOf(MarkerLevel.OPTIMAL, MarkerLevel.NORMAL, MarkerLevel.BORDERLINE, MarkerLevel.HIGH)
+            .mapIndexed { i, l -> ZoneBand(cuts[i], cuts[i + 1], l) }
+        return when (kind) {
+            MarkerKind.HOMA_IR -> z(0.0, 1.0, 1.9, 2.9, 4.5)
+            MarkerKind.TYG -> z(7.0, 8.0, 8.5, 8.8, 9.6)
+            MarkerKind.TG_HDL -> z(0.0, 1.0, 2.0, 3.0, 5.0)
+            MarkerKind.FASTING_GLUCOSE -> z(65.0, 90.0, 100.0, 126.0, 150.0)
+            MarkerKind.A1C -> z(4.5, 5.4, 5.7, 6.5, 7.5)
+        }
+    }
+
+    /** "0.2 from borderline" style note: how far a marker is from the next, worse zone. */
+    fun headroom(m: MetabolicMarker): String? {
+        val bands = zones(m.kind)
+        val i = bands.indexOfFirst { m.value < it.to }.let { if (it < 0) bands.lastIndex else it }
+        val next = bands.getOrNull(i + 1) ?: return "In the highest band"
+        val gap = next.from - m.value
+        val unitFactor = if (m.kind == MarkerKind.FASTING_GLUCOSE && m.unit == "mmol/L") LabUnits.GLUCOSE else 1.0
+        val shown = gap / unitFactor
+        val d = when (m.kind) { MarkerKind.TYG -> 2; MarkerKind.FASTING_GLUCOSE -> if (unitFactor > 1) 1 else 0; else -> 1 }
+        val unit = when (m.kind) { MarkerKind.FASTING_GLUCOSE -> " ${m.unit}"; MarkerKind.A1C -> "%"; else -> "" }
+        return "${shown.fmt(d)}$unit from ${next.level.label.lowercase()}"
+    }
+
     private fun Double.fmt(d: Int) = String.format(Locale.getDefault(), "%.${d}f", this)
 }

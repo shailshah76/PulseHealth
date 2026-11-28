@@ -26,6 +26,24 @@ import kotlin.math.sqrt
  */
 object Scores {
 
+    /** How much each contributor counts toward Recovery, before re-weighting for missing ones. */
+    val RECOVERY_WEIGHTS = mapOf(
+        "Last night's sleep" to 30.0, "HRV" to 20.0, "Resting heart rate" to 20.0,
+        "Sleep balance" to 15.0, "Activity balance" to 15.0,
+    )
+
+    /**
+     * Minutes of brisk walking that add [strainNeeded] on top of today's load. Inverts the strain curve;
+     * brisk walking adds about 5 active kcal plus one exercise minute (4 load points) per minute.
+     */
+    fun minutesFor(strainNow: Double, strainNeeded: Double, kcal: Double, exercise: Double): Int? {
+        if (strainNeeded <= 0) return null
+        val target = (strainNow + strainNeeded).coerceAtMost(20.9)
+        val load = -730.0 * kotlin.math.ln(1 - target / 21.0)
+        val extra = load - (kcal + 4 * exercise)
+        return (extra / 9.0).takeIf { it > 0 }?.roundToInt()
+    }
+
     fun apply(h: History, goals: Goals, profile: Profile = Profile()): History {
         val nights = h.nights.mapValues { (_, n) -> n.copy(score = sleepScore(n, goals)) }
         val sleepScores = nights.mapValues { it.value.score.toDouble() }

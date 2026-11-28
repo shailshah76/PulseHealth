@@ -87,7 +87,9 @@ object SampleData {
             // The last 3 weeks have a CGM on; before that, the odd fasting finger prick.
             if (!d.isBefore(today.minusDays(20))) {
                 val avg = 98 + rnd.nextDouble(-6.0, 8.0)
-                glucose[d] = GlucoseDay(avg, avg - 22, avg + 55, rnd.nextDouble(14.0, 24.0), rnd.nextDouble(91.0, 99.5), 96)
+                val inRange = rnd.nextDouble(91.0, 99.5)
+                val low = rnd.nextDouble(0.0, (100 - inRange) / 3)
+                glucose[d] = GlucoseDay(avg, avg - 22, avg + 55, rnd.nextDouble(14.0, 24.0), inRange, 96, low, 100 - inRange - low)
                 fasting[d] = 88 + rnd.nextDouble(-5.0, 7.0)
             } else if (rnd.nextDouble() < 0.1) {
                 val f = 91 + rnd.nextDouble(-6.0, 8.0)

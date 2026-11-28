@@ -103,6 +103,9 @@ data class GlucoseDay(
     val cvPct: Double?,
     val inRangePct: Double?,
     val readings: Int,
+    /** Share of CGM readings under 70 and over 180 mg/dL. */
+    val lowPct: Double? = null,
+    val highPct: Double? = null,
 ) : Serializable
 
 /** Daily history for every metric, plus nights, workouts and derived scores. */

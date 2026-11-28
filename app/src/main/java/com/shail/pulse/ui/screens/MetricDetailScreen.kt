@@ -1,5 +1,6 @@
 package com.shail.pulse.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.HorizontalDivider
@@ -25,19 +27,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.shail.pulse.data.Bucket
 import com.shail.pulse.data.Goals
 import com.shail.pulse.data.History
+import com.shail.pulse.data.Insights
 import com.shail.pulse.data.Metric
 import com.shail.pulse.data.Periods
 import com.shail.pulse.data.Profile
 import com.shail.pulse.data.Range
 import com.shail.pulse.data.Scores
 import com.shail.pulse.data.SleepStage
+import com.shail.pulse.data.Standing
+import com.shail.pulse.ui.components.BandChart
 import com.shail.pulse.ui.components.BigValue
 import com.shail.pulse.ui.components.ContributorRow
 import com.shail.pulse.ui.components.FactorBars
@@ -45,10 +53,12 @@ import com.shail.pulse.ui.components.GlassCard
 import com.shail.pulse.ui.components.LabEditor
 import com.shail.pulse.ui.components.LegendDot
 import com.shail.pulse.ui.components.ProfileEditor
+import com.shail.pulse.ui.components.RangeStrip
 import com.shail.pulse.ui.components.SegmentBar
 import com.shail.pulse.ui.components.SegmentedControl
 import com.shail.pulse.ui.components.TrendChart
 import com.shail.pulse.ui.components.stageColor
+import com.shail.pulse.ui.components.statusColor
 import com.shail.pulse.ui.displayUnit
 import com.shail.pulse.ui.format
 import com.shail.pulse.ui.grouped
@@ -102,7 +112,11 @@ fun MetricDetailScreen(
             }
             if (metric == Metric.HEALTH_AGE && h.healthAge.isEmpty()) item { DetailsCard(h, profile, onProfile, labsInMmol) }
             item { SegmentedControl(Range.available(h), range, { it.label }, onRange) }
-            item {
+            // Readings like HRV or weight lead with where the latest value sits in your normal range;
+            // daily totals keep the period chart you can tap to inspect.
+            if (!metric.additive && h.has(metric)) item { StatusHero(h, metric, range, colors) }
+            Insights.takeaway(h, metric, h.last)?.let { text -> item { MeaningCard(text) } }
+            if (metric.additive || !h.has(metric)) item {
                 GlassCard(accent = colors) {
                     val sel = selected?.let { buckets.getOrNull(it) }
                     Text(
@@ -136,7 +150,9 @@ fun MetricDetailScreen(
                     Text("Tap or drag on the chart to inspect", style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo)
                 }
             }
-            item { StatsGrid(metric, stats.average, stats.min, stats.max, stats.total, stats.daysWithData, range.span(h)) }
+            typicalRange(metric, profile, h.last)?.let { t -> Insights.reading(h, metric, h.last)?.let { r -> item { TypicalCard(metric, r.value, r.band, t, colors[0]) } } }
+            item { StatsGrid(h, metric, range, stats.average, stats.min, stats.max, stats.total, stats.daysWithData, range.span(h)) }
+            if ((metric == Metric.SLEEP || metric == Metric.SLEEP_SCORE) && h.nights[h.last] != null) item { SleepCard(h.nights[h.last], "Last night") }
             if (metric == Metric.GLUCOSE || metric == Metric.GLUCOSE_TIR || metric == Metric.FASTING_GLUCOSE) {
                 item { GlucoseBreakdown(h, range) }
             }
@@ -179,9 +195,10 @@ private fun bucketTitle(b: Bucket, r: Range): String {
 
 @Composable
 private fun StatsGrid(
-    m: Metric, avg: Double?, min: com.shail.pulse.data.DayValue?, max: com.shail.pulse.data.DayValue?,
+    h: History, m: Metric, r: Range, avg: Double?, min: com.shail.pulse.data.DayValue?, max: com.shail.pulse.data.DayValue?,
     total: Double, days: Int, span: Long,
 ) {
+    val cv = Insights.cv((0 until span).mapNotNull { h.value(m, h.last.minusDays(it)) })
     val fmt = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
     GlassCard {
         Row {
@@ -196,6 +213,13 @@ private fun StatsGrid(
                 Stat("Average", avg?.let { m.format(it) } ?: "--", m.displayUnit.ifEmpty { null }, Modifier.weight(1f))
             }
             Stat("Days tracked", "$days", "of $span", Modifier.weight(1f))
+        }
+        if (cv != null && !m.additive && m != Metric.SKIN_TEMP) {
+            Spacer(Modifier.height(16.dp))
+            Stat(
+                "Day-to-day swing", "${cv.roundToInt()}%",
+                if (cv < 15) "Steady · coefficient of variation" else "Variable · coefficient of variation", Modifier,
+            )
         }
     }
 }
@@ -375,10 +399,117 @@ private fun BloodPressureCard(h: History, r: Range) {
 
 @Composable
 private fun Explainer(text: String) {
-    GlassCard {
-        Text("How it works", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
+    // Collapsed by default: the number and its meaning come first, the method is one tap away.
+    var open by rememberSaveable { mutableStateOf(false) }
+    GlassCard(onClick = { open = !open }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("How it works", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi, modifier = Modifier.weight(1f))
+            Text(if (open) "−" else "+", style = MaterialTheme.typography.titleLarge, color = Pulse.TextLo)
+        }
+        AnimatedVisibility(open) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Pulse.TextMid, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+/** Latest value, its standing against your normal, and a chart of daily values with your rolling range. */
+@Composable
+private fun StatusHero(h: History, m: Metric, r: Range, colors: List<androidx.compose.ui.graphics.Color>) {
+    val reading = Insights.reading(h, m, h.last) ?: return
+    val latest = Insights.latest(h, m, h.last) ?: return
+    val days = r.span(h).coerceAtMost(365)
+    val dates = (days - 1 downTo 0).map { h.last.minusDays(it) }
+    val values = dates.map { h.value(m, it) }
+    val bands = dates.map { Insights.band(h, m, it) }
+    val avg = Periods.stats(h, m, r).average
+    GlassCard(accent = colors) {
+        Text(
+            (if (latest.date == LocalDate.now()) "Today" else if (latest.date == LocalDate.now().minusDays(1)) "Yesterday" else latest.date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))).uppercase(),
+            style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo,
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            BigValue(m.format(reading.value), m.displayUnit, Modifier.weight(1f), size = 44)
+            if (reading.status.standing != Standing.NONE) Pill(
+                (if (reading.status.standing == Standing.ABOVE) "▲ " else if (reading.status.standing == Standing.BELOW) "▼ " else "") + reading.status.label,
+                statusColor(reading.status),
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            listOfNotNull(
+                reading.band?.let { "Your normal: ${m.format(it.lo)}–${m.format(it.hi)} ${m.displayUnit}".trim() },
+                avg?.let { "${r.caption.lowercase()} average ${m.format(it)}" },
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.labelMedium, color = Pulse.TextMid,
+        )
+        Spacer(Modifier.height(14.dp))
+        BandChart(values, bands, colors[0])
         Spacer(Modifier.height(8.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = Pulse.TextMid)
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Legend(colors[0].copy(alpha = 0.3f), "Your normal", wide = true)
+            Legend(colors[0], "7-day average", line = true)
+            Legend(colors[0].copy(alpha = 0.5f), "Daily")
+        }
+    }
+}
+
+@Composable
+private fun Legend(c: androidx.compose.ui.graphics.Color, label: String, wide: Boolean = false, line: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.width(if (wide || line) 14.dp else 7.dp).height(if (line) 2.dp else if (wide) 8.dp else 7.dp)
+                .clip(RoundedCornerShape(3.dp)).background(c)
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp), color = Pulse.TextMid)
+    }
+}
+
+@Composable
+private fun MeaningCard(text: String) {
+    GlassCard(accent = Pulse.Rest) {
+        Text("WHAT IT MEANS", style = MaterialTheme.typography.labelMedium, color = Pulse.TextHi)
+        Spacer(Modifier.height(8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp), color = Pulse.TextHi)
+    }
+}
+
+/** A typical range to compare with: grey for most adults (or your age and sex), colour for your own range. */
+private data class Typical(val title: String, val min: Double, val max: Double, val range: ClosedFloatingPointRange<Double>, val ticks: List<Double>, val note: String)
+
+private fun typicalRange(m: Metric, p: Profile, date: LocalDate): Typical? {
+    val age = p.birthYear?.let { date.year - it }
+    return when (m) {
+        Metric.HRV -> {
+            val norm = age?.let { (55 - 0.5 * it).coerceAtLeast(18.0) }
+            if (norm != null) Typical("For your age", 10.0, 100.0, norm * 0.65..norm * 1.4, listOf(20.0, 40.0, 60.0, 80.0), "Grey is typical nightly RMSSD at $age; colour is your own range.")
+            else Typical("Typical adults", 10.0, 100.0, 20.0..70.0, listOf(20.0, 40.0, 60.0, 80.0), "Grey is typical for adults; add your birth year for an age-matched range.")
+        }
+        Metric.RESTING_HR -> Typical("Typical adults", 40.0, 95.0, 50.0..80.0, listOf(50.0, 60.0, 70.0, 80.0, 90.0), "Grey is the usual adult range; trained people often sit lower.")
+        Metric.VO2_MAX -> {
+            val sexNorm = if (age != null && p.sex != null) (if (p.sex == com.shail.pulse.data.Sex.MALE) 60.3 - 0.49 * age else 47.6 - 0.40 * age) else null
+            if (sexNorm != null) Typical("For your age and sex", 20.0, 70.0, sexNorm - 7..sexNorm + 7, listOf(30.0, 40.0, 50.0, 60.0), "Grey is the middle of the FRIEND registry for your age and sex.")
+            else Typical("Typical adults", 20.0, 70.0, 32.0..50.0, listOf(30.0, 40.0, 50.0, 60.0), "Add your birth year and sex for an age-matched range.")
+        }
+        Metric.SPO2 -> Typical("Typical adults", 88.0, 100.0, 95.0..100.0, listOf(90.0, 95.0, 100.0), "95-100% is typical overnight.")
+        Metric.RESP_RATE -> Typical("Typical adults", 8.0, 24.0, 12.0..20.0, listOf(12.0, 16.0, 20.0), "12-20 breaths a minute is typical at rest.")
+        Metric.BP_SYSTOLIC -> Typical("Healthy range", 90.0, 160.0, 90.0..120.0, listOf(100.0, 120.0, 140.0), "Under 120 systolic is normal (AHA).")
+        Metric.BP_DIASTOLIC -> Typical("Healthy range", 50.0, 100.0, 60.0..80.0, listOf(60.0, 80.0, 90.0), "Under 80 diastolic is normal (AHA).")
+        Metric.FASTING_GLUCOSE -> Typical("Healthy range", 60.0, 140.0, 70.0..100.0, listOf(70.0, 100.0, 126.0), "Under 100 mg/dL fasting is normal (ADA).")
+        Metric.GLUCOSE -> Typical("Healthy range", 60.0, 180.0, 70.0..140.0, listOf(70.0, 100.0, 140.0, 180.0), "Most readings 70-140 mg/dL is typical without diabetes.")
+        else -> null
+    }
+}
+
+@Composable
+private fun TypicalCard(m: Metric, value: Double, band: com.shail.pulse.data.Band?, t: Typical, color: androidx.compose.ui.graphics.Color) {
+    GlassCard {
+        Text(t.title.uppercase(), style = MaterialTheme.typography.labelMedium, color = Pulse.TextHi)
+        Spacer(Modifier.height(10.dp))
+        RangeStrip(value, t.min, t.max, color, mine = band, typical = t.range, ticks = t.ticks)
+        Spacer(Modifier.height(4.dp))
+        Text(t.note, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp), color = Pulse.TextLo)
     }
 }
 
@@ -390,10 +521,12 @@ private fun HistoryList(h: History, m: Metric, r: Range, onOpenDay: (LocalDate) 
     val max = days.maxOf { data.getValue(it) }.coerceAtLeast(1e-6)
     val colors = Pulse.metric(m)
     val fmt = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
+    var all by rememberSaveable(m, r) { mutableStateOf(false) }
+    val shown = if (all) days else days.take(14)
     GlassCard {
         Text("History", style = MaterialTheme.typography.titleMedium, color = Pulse.TextHi)
         Spacer(Modifier.height(6.dp))
-        days.forEachIndexed { i, d ->
+        shown.forEachIndexed { i, d ->
             val v = data.getValue(d)
             if (i > 0) HorizontalDivider(color = Pulse.Stroke)
             Row(
@@ -409,7 +542,13 @@ private fun HistoryList(h: History, m: Metric, r: Range, onOpenDay: (LocalDate) 
                     modifier = Modifier.width(110.dp),
                 )
                 Box(Modifier.weight(1f).padding(end = 14.dp)) {
-                    SegmentBar(
+                    val band = if (m.additive) null else Insights.band(h, m, d)
+                    if (band != null) {
+                        // Each day inside its own normal range at the time.
+                        val lo = minOf(band.lo, v) - (band.hi - band.lo)
+                        val hi = maxOf(band.hi, v) + (band.hi - band.lo)
+                        RangeStrip(v, lo, hi, colors[0], mine = band, height = 14.dp)
+                    } else SegmentBar(
                         listOf((v / max).toFloat() to colors[0], (1 - v / max).toFloat().coerceAtLeast(0f) to Pulse.ink(0.05f)),
                         height = 6.dp,
                     )
@@ -419,6 +558,10 @@ private fun HistoryList(h: History, m: Metric, r: Range, onOpenDay: (LocalDate) 
                     style = MaterialTheme.typography.labelLarge, color = Pulse.TextHi,
                 )
             }
+        }
+        if (days.size > shown.size || all) {
+            Spacer(Modifier.height(10.dp))
+            Pill(if (all) "Show less" else "Show all ${days.size} days", Pulse.Rest[0], onClick = { all = !all })
         }
     }
 }

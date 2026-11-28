@@ -62,43 +62,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Overview card: Health Age vs actual age, pace of ageing and the biggest drivers. */
-@Composable
-fun HealthAgeCard(age: HealthAge?, pace: Double?, onClick: () -> Unit) {
-    GlassCard(accent = Pulse.Rest, onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("HEALTH AGE", style = MaterialTheme.typography.labelMedium, color = Pulse.TextHi, modifier = Modifier.weight(1f))
-            if (age != null) Text("30-DAY VIEW", style = MaterialTheme.typography.labelSmall, color = Pulse.TextLo)
-        }
-        if (age == null) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "See how old your body looks compared with your actual age, based on fitness, heart, sleep and activity.",
-                style = MaterialTheme.typography.bodyMedium, color = Pulse.TextMid,
-            )
-            Spacer(Modifier.height(12.dp))
-            Pill("Add your birth year and sex  ›", Pulse.Rest[0], onClick = onClick)
-            return@GlassCard
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                BigValue(age.age.fmt1(), "yrs", size = 40)
-                Spacer(Modifier.height(8.dp))
-                AgeDeltaChip(age.delta)
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MiniStat("Actual", age.chronological.toInt().toString())
-                if (pace != null) MiniStat("Pace", "%.1fx".format(pace), paceColor(pace))
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        HorizontalDivider(color = Pulse.Stroke)
-        Spacer(Modifier.height(12.dp))
-        FactorBars(age.factors.take(3))
-    }
-}
-
 @Composable
 fun AgeDeltaChip(delta: Double) {
     val younger = delta < 0

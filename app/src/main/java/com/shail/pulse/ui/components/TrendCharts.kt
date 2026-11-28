@@ -207,38 +207,3 @@ fun TrendChart(
         }
     }
 }
-
-/** 260° gauge with the score in the middle. */
-@Composable
-fun ScoreGauge(score: Int?, label: String, modifier: Modifier = Modifier, size: Dp = 150.dp, stroke: Dp = 14.dp) {
-    val appeared = rememberAppeared()
-    val p by animateFloatAsState(
-        if (appeared) (score ?: 0) / 100f else 0f, tween(1400, delayMillis = 150, easing = FastOutSlowInEasing), label = "gauge",
-    )
-    val colors = if (score != null) Pulse.score(score) else listOf(Pulse.TextLo, Pulse.TextLo)
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val sw = stroke.toPx()
-            val d = this.size.minDimension - sw
-            val tl = Offset((this.size.width - d) / 2, (this.size.height - d) / 2)
-            val sweep = 260f
-            val startAngle = 140f
-            drawArc(Pulse.ink(0.07f), startAngle, sweep, false, tl, Size(d, d), style = Stroke(sw, cap = StrokeCap.Round))
-            if (p > 0.001f) rotate(startAngle) {
-                drawArc(
-                    Brush.sweepGradient(0f to colors[1], (sweep / 360f) to colors[0], 1f to colors[0]),
-                    0f, sweep * p, false, tl, Size(d, d), style = Stroke(sw, cap = StrokeCap.Round),
-                )
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                score?.toString() ?: "--",
-                color = Pulse.TextHi,
-                fontSize = (size.value * 0.30f).sp,
-                style = MaterialTheme.typography.displayLarge,
-            )
-            Text(label, style = MaterialTheme.typography.labelMedium, color = colors[0])
-        }
-    }
-}

@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
                 val newTypesSeen by vm.settings.newTypesSeen.collectAsStateWithLifecycle()
                 val scoringProfile by vm.scoringProfile.collectAsStateWithLifecycle()
                 val labsInMmol by vm.labsInMmol.collectAsStateWithLifecycle()
+                val pending by vm.pending.collectAsStateWithLifecycle()
                 val permissionLauncher = rememberLauncherForActivityResult(
                     PermissionController.createRequestPermissionResultContract(HealthRepository.PROVIDER_PACKAGE)
                 ) {
@@ -97,6 +98,7 @@ class MainActivity : ComponentActivity() {
                                 goals = goals,
                                 missingPermissions = missing.intersect(HealthRepository.CORE_PERMISSIONS).size,
                                 historyAccess = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY !in missing,
+                                pending = pending,
                                 // Only types this phone can provide, so skin temperature isn't offered where unsupported.
                                 newTypes = if (newTypesSeen) emptyList() else
                                     HealthRepository.NEW_TYPE_LABELS.filterKeys { it in missing && it in vm.permissions }.values.toList(),

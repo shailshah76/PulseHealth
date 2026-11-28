@@ -12,16 +12,28 @@ class Settings(context: Context) {
     private val _goals = MutableStateFlow(read())
     val goals: StateFlow<Goals> = _goals.asStateFlow()
 
+    private inline fun <reified E : Enum<E>> enumPref(key: String, default: E): E =
+        runCatching { enumValueOf<E>(prefs.getString(key, null)!!) }.getOrDefault(default)
+
     private val _appearance = MutableStateFlow(
         Appearance(
-            mode = runCatching { ThemeMode.valueOf(prefs.getString("theme", null)!!) }.getOrDefault(ThemeMode.DARK),
+            mode = enumPref("theme", ThemeMode.DARK),
             dynamicColor = prefs.getBoolean("dynamic_color", false),
+            darkStyle = enumPref("dark_style", DarkStyle.MIDNIGHT),
+            lightStyle = enumPref("light_style", LightStyle.CLOUD),
+            accent = enumPref("accent", Accent.TEAL),
         )
     )
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
 
     fun updateAppearance(a: Appearance) {
-        prefs.edit().putString("theme", a.mode.name).putBoolean("dynamic_color", a.dynamicColor).apply()
+        prefs.edit()
+            .putString("theme", a.mode.name)
+            .putBoolean("dynamic_color", a.dynamicColor)
+            .putString("dark_style", a.darkStyle.name)
+            .putString("light_style", a.lightStyle.name)
+            .putString("accent", a.accent.name)
+            .apply()
         _appearance.value = a
     }
 
@@ -126,8 +138,26 @@ class Settings(context: Context) {
 
 enum class ThemeMode(val label: String) { DARK("Dark"), LIGHT("Light"), SYSTEM("System") }
 
-/** Dark with Pulse colours is the default; Material You swaps in wallpaper-based colours on Android 12+. */
-data class Appearance(val mode: ThemeMode = ThemeMode.DARK, val dynamicColor: Boolean = false)
+/** Dark backgrounds to choose from. Midnight is the original look. */
+enum class DarkStyle(val label: String) { MIDNIGHT("Midnight"), OLED("Black"), SLATE("Slate") }
+
+/** Light backgrounds to choose from. */
+enum class LightStyle(val label: String) { CLOUD("Cloud"), SAND("Sand") }
+
+/** The brand colour used for Recovery, highlights and buttons. Metric colours never change. */
+enum class Accent(val label: String) { TEAL("Teal"), BLUE("Blue"), VIOLET("Violet"), ORANGE("Orange"), LIME("Lime") }
+
+/**
+ * Dark Midnight with the teal accent is the default. Material You, when on, takes its neutrals and
+ * accent from the wallpaper on Android 12+ and overrides the style and accent picked here.
+ */
+data class Appearance(
+    val mode: ThemeMode = ThemeMode.DARK,
+    val dynamicColor: Boolean = false,
+    val darkStyle: DarkStyle = DarkStyle.MIDNIGHT,
+    val lightStyle: LightStyle = LightStyle.CLOUD,
+    val accent: Accent = Accent.TEAL,
+)
 
 enum class ImportPreset(val label: String, val days: Long?) {
     DAYS_30("30 days", 30), DAYS_60("60 days", 60), YEAR("1 year", 365), CUSTOM("Custom", null),
