@@ -8,41 +8,185 @@ Sleep, Recovery and Strain scores, a Health Age estimate, trends, and an on-devi
 Everything runs on the phone. Pulse only reads from Health Connect. The coach uses Gemini Nano
 through Android AICore, so no health data is uploaded anywhere.
 
-## Features
+**[Download the latest APK](https://github.com/shailshah76/PulseHealth/releases/latest)**
 
-- **Overview**: Sleep, Recovery and Strain dials, a Strain Coach target, the day's activities,
-  key statistics against your 30-day average, heart rate through the day, and sleep stages.
-- **Coach**: a daily brief and chat powered by Gemini Nano (ML Kit GenAI Prompt API). It falls
-  back to a rule-based coach on phones without AICore.
-- **Health Age**: how old your body looks compared with your actual age, plus your pace of
-  ageing. Built from published research on VO2 max, resting heart rate, steps, sleep, HRV, BMI
-  and optional lab results.
-- **Trends**: week, month, 3-month and year charts for every metric, with period-over-period
-  changes.
-- **Fast sync**: the last history is cached on disk, and later syncs use Health Connect's change
-  log to re-read only the days that changed. The header shows when the data was last synced.
-- **Context on every number**: each metric shows where it sits in your own 30-day normal range, a
-  status ("Above your normal"), a plain-language takeaway, and how it compares with typical adults.
-- **Vitals & body and Metabolic screens**: a nightly vitals check that flags 2+ unusual vitals
-  together, skin temperature, blood pressure on the AHA bands, weight split into fat and lean, lab
-  markers on their cut-off gauges, CGM time in range, and typed lab entry.
-- **Appearance**: Dark (Midnight, Black or Slate), Light (Cloud or Sand) or follow System, five accent
-  colours, and optional Material You colors.
-- **Import range**: choose how far back to read Health Connect: 30 days, 60 days, 1 year (default)
-  or a custom start date. Ranges over a year add an "All" view to Trends.
-- **Vitals and body**: blood oxygen, respiratory rate, skin temperature, blood pressure, body fat,
-  lean mass, total and resting energy, and blood glucose (with time in range for CGM users).
-- **Metabolic health**: enter fasting glucose, insulin, triglycerides and HDL from a blood test to
-  see HOMA-IR, the TyG index and the TG/HDL ratio as an estimate of insulin resistance.
-- **Sample mode**: generated data, so you can explore the app without a wearable.
+<p align="center">
+  <img src="docs/images/screen-overview.png" width="260" alt="Overview screen">
+  &nbsp;
+  <img src="docs/images/screen-hrv.png" width="260" alt="HRV detail screen">
+  &nbsp;
+  <img src="docs/images/screen-vitals.png" width="260" alt="Vitals and body screen">
+</p>
+
+> Screens are design mockups with sample numbers, from the
+> [redesign proposal](docs/design/pulse-redesign.html) the app is built on. A few elements in them
+> are still on the roadmap: an editable Overview, "what moves it for you", age-group percentiles,
+> a typical-day glucose profile and lab report scanning.
+
+## How Pulse thinks
+
+Most health apps hand you a number and an average and leave you to work out whether it matters.
+Pulse answers three questions first: **how am I doing, is this normal for me, and what should I
+do today.**
+
+| Principle | What it looks like |
+|---|---|
+| **Answer first** | Every screen opens with a verdict in words: "Train as planned. Aim for 13–16 strain." |
+| **Every number gets context** | Your own normal range (30-day mean ± 1 SD), a status word, the trend, and a typical adult range where one exists: "53 ms · Above your normal". |
+| **One sentence of "so what"** | Each metric gets a plain-language takeaway, written from numbers the app already has. |
+| **Draw the metric as it's defined** | Skin temperature as bars around your baseline, blood pressure as a pair on the AHA zones, lab values on their cut-offs. |
+| **Never jump** | Slow data loads in the background behind placeholders the size of the final card, with a named progress chip. |
+| **Private by design** | Read-only, on-device, no account, no uploads. |
+
+## The app, screen by screen
+
+<table>
+<tr>
+<td width="290"><img src="docs/images/screen-overview.png" width="270" alt="Overview"></td>
+<td>
+
+### Overview: answer first, detail second
+
+- **Dials** for Sleep, Recovery and Strain stay at the top.
+- **Today's call** merges the Coach and Strain Coach: one instruction, the strain range that suits
+  today's Recovery, how much is left ("3.2 to go, about 35 minutes of brisk walking") and a bar
+  showing what built today's Recovery.
+- **Overnight tiles** for HRV, resting heart rate, sleep and breathing: the value, a status against
+  your normal, a sparkline with your normal band shaded, and the band in numbers.
+- **Vitals check** sums up last night ("5 of 5 normal") and flags two or more unusual vitals
+  together, an early sign of illness or poor recovery.
+- **Today's activity** shows goal bars with a tick for where you usually are by this time of day,
+  plus total energy split into resting and active.
+- **Your day** puts heart rate, sleep stages and workouts on one 24-hour timeline.
+- **Long-term** tiles for Health Age and metabolic health, and a **Body** card for weight, blood
+  pressure and glucose.
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/images/screen-trends.png" width="270" alt="Trends"></td>
+<td>
+
+### Trends: scan every metric in one screen
+
+- **Week, Month, 3 Months, Year**, and **All** once you've imported more than a year.
+- **Group chips** filter to Scores, Sleep, Activity, Heart, Vitals, Body or Metabolic.
+- **Biggest movers** ranks changes by how unusual they are for that metric, so a real shift in
+  VO2 max outranks a few hundred steps.
+- **Compact rows**: name, a sparkline with your normal band, the period average and its change,
+  coloured by whether up is good for that metric. Tap any row for the full detail.
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/images/screen-hrv.png" width="270" alt="HRV detail"></td>
+<td>
+
+### Metric detail (HRV shown)
+
+Every metric opens to the same template:
+
+- **Status first**: the latest value with a pill such as "Above your normal".
+- **Your normal, drawn on the chart**: daily dots, a 7-day average line and your rolling normal
+  band.
+- **What it means**: one sentence on what the value says and how it's trending.
+- **Typical range**: your range against typical adults (age- and sex-matched for HRV and VO2 max
+  when you add your birth year and sex).
+- **Stats**: highest, lowest, days tracked and day-to-day swing.
+- **History**: each day placed inside its own normal range at the time.
+- **How it works**: collapsed until you want it.
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/images/screen-vitals.png" width="270" alt="Vitals and body"></td>
+<td>
+
+### Vitals & body: ranges, not rows
+
+- **Last night**: blood oxygen, breathing rate, resting heart rate and HRV, each on a strip
+  showing your range in colour and the typical adult range in grey.
+- **Skin temperature** as nightly bars above and below your baseline, with a ±0.5 °C watch line,
+  and whether resting heart rate rose with a warm night.
+- **Blood pressure** readings on the AHA category zones (normal, elevated, stage 1, stage 2).
+- **Weight** against your normal band, with the 30-day change split into fat and lean when your
+  scale logs body fat.
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/images/screen-metabolic.png" width="270" alt="Metabolic health"></td>
+<td>
+
+### Metabolic health: insulin resistance from your labs
+
+A wearable can't measure insulin resistance, so Pulse works it out from blood test results:
+
+- **HOMA-IR** (fasting glucose × insulin), the **TyG index** (triglycerides × glucose) and the
+  **TG/HDL ratio**, plus fasting glucose and HbA1c against the ADA cut-offs.
+- Each marker sits on its **cut-off gauge** with the distance to the next zone ("0.2 from
+  borderline").
+- **CGM users** see the day's average, time in range split into low, in range and high, and how
+  much glucose swings.
+- **Lab entry** is a number field per value (glucose, insulin, triglycerides, HDL, HbA1c, LDL) with
+  a mg/dL ↔ mmol/L toggle; results update as you type.
+  Lab values only count from the test date on.
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/images/screen-loading.png" width="270" alt="Loading"></td>
+<td>
+
+### Fast, progressive loading
+
+- The **first screen appears in under a second**: Pulse reads the last week first, then the rest
+  of your history (a full year in about 3 seconds on a Pixel 10 Pro).
+- The two slow reads, **average heart rate and total energy**, load in the background. Their
+  cards show placeholders of the final size, so nothing jumps when the data arrives.
+- After the first load, every sync reads **only new or changed data** (about 1.7 seconds).
+- Choose how far back to import: **30 days, 60 days, 1 year or a custom date**.
+
+</td>
+</tr>
+</table>
+
+## The charts
+
+| | |
+|---|---|
+| <img src="docs/images/chart-personal-band.png" width="300" alt="Personal band chart"> | <img src="docs/images/chart-recovery.png" width="300" alt="Recovery build-up"> |
+| **Personal band chart**: daily values, a 7-day line and your rolling normal range. | **Recovery build-up**: what each contributor added, and today's strain against its target. |
+| <img src="docs/images/chart-skin-temp.png" width="300" alt="Skin temperature strip"> | <img src="docs/images/chart-blood-pressure.png" width="300" alt="Blood pressure zones"> |
+| **Skin temperature**: nightly change from your baseline, with a ±0.5 °C watch line. | **Blood pressure**: systolic and diastolic as a pair on the AHA zones. |
+| <img src="docs/images/chart-marker-gauge.png" width="300" alt="Marker gauge"> | |
+| **Lab marker gauge**: your value on its published cut-offs. | |
+
+## Every metric
+
+| Group | Metrics | What you get |
+|---|---|---|
+| **Scores** | Recovery, Strain, Health Age | Recovery from sleep, HRV, resting HR, sleep balance and activity balance against your own baseline. Strain on a 0–21 scale with a daily target. Health Age from fitness, heart, sleep, activity, BMI and labs, plus your pace of ageing. |
+| **Sleep** | Sleep score, Sleep | Duration against your goal, deep and REM share, efficiency, stages, naps, and split nights joined across midnight. |
+| **Activity** | Steps, Active, Total and Resting energy, Exercise, Distance | Goal bars with your usual pace for the time of day; totals summed from records, without Health Connect's padded estimates. |
+| **Heart** | Resting HR, HRV, Average HR, VO2 max, Blood pressure | Personal normal bands, typical adult ranges, VO2 max against your age and sex, blood pressure on AHA zones. |
+| **Vitals** | Blood oxygen, Breathing rate, Skin temperature | The overnight vitals check, flagging two or more unusual vitals together. |
+| **Body** | Weight, Body fat, Lean mass | Trends against your normal band, and weight change split into fat and lean. |
+| **Metabolic** | Glucose, Fasting glucose, Time in range | CGM summaries, and HOMA-IR, TyG and TG/HDL from your lab results. |
+
+## Also in Pulse
+
+- **Coach**: a daily brief and chat powered by Gemini Nano (ML Kit GenAI Prompt API). It sees your
+  scores, vitals and lab results, and falls back to a rule-based coach on phones without AICore.
+- **Themes**: Dark (Midnight, Black or Slate), Light (Cloud or Sand) or follow System, five accent
+  colours, and optional Material You colours.
+- **Sample mode**: a generated year of data, so you can explore the app without a wearable.
 
 For how the code is organised and what each file does, see
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-The 1.2 redesign started from an interactive proposal: diagnosis, design principles, a plan for
-every metric, phone mockups and a roadmap. It's in
-[docs/design/pulse-redesign.html](docs/design/pulse-redesign.html); download it and open it in a
-browser ([preview](https://htmlpreview.github.io/?https://github.com/shailshah76/PulseHealth/blob/main/docs/design/pulse-redesign.html)).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The full interactive design proposal (diagnosis,
+principles, a spec for every metric and the roadmap) is in
+[docs/design/pulse-redesign.html](docs/design/pulse-redesign.html): download it and open it in a
+browser.
 
 ## Requirements
 
