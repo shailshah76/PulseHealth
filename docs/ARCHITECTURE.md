@@ -165,3 +165,10 @@ out its answer the same way.
   `HealthRepository.loadSince`, and register its record type in `RECORD_TYPES` and `PERMISSIONS`
   (and the manifest). Then give it a color in `Pulse.metric()` and an icon in `metricIcon()`.
   Add it to `TrendMetrics` if it should appear on Trends.
+
+## Design
+
+[`docs/design/pulse-redesign.html`](design/pulse-redesign.html) is the interactive proposal the 1.2
+redesign was built from: what to keep and fix, principles, the chart vocabulary, a spec for every
+metric, phone mockups and a roadmap. Its "Later" items (CGM day profile, age-group percentiles,
+"what moves it", lab report scanning, a customisable Overview) aren't built yet.

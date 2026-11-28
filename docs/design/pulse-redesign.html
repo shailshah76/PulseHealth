@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pulse Redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Condensed:wght@500;700&display=swap">
+<style>
+/* Layout: a proposal document on the left/top, one live phone frame in the app's own dark palette as the centrepiece,
+   then metric-by-metric spec rows and a roadmap. Single dark look on purpose: it is the app's default identity. */
+:root{
+  color-scheme: dark;
+  --page:#080B11; --bg:#05070C; --surface:#10141D; --surfaceHi:#181D29; --well:rgba(0,0,0,.25);
+  --stroke:rgba(255,255,255,.07); --hair:rgba(255,255,255,.05);
+  --hi:#F4F6FB; --mid:#9AA3B8; --lo:#5E6780;
+  --rest0:#2EE5C0; --rest1:#4F9DFF;
+  --hrv0:#34D3B4; --hrv1:#7DD3FC;
+  --heart0:#FF4D6D; --heart1:#FF8FA3;
+  --sleep0:#7C5CFF; --sleep1:#C084FC;
+  --ex0:#4FC3F7; --ex1:#6C63FF;
+  --steps0:#2EE59D; --steps1:#14C8D4;
+  --move0:#FF3D6E; --move1:#FF9F45;
+  --wt0:#FFC857; --wt1:#FF8A3D;
+  --oxy0:#38BDF8; --oxy1:#22D3EE;
+  --dist0:#A3E635;
+  --awake:#FF8A65; --rem:#4FC3F7; --light:#8B7CFF; --deep:#5B3FD9;
+  --top:#2EE59D; --good:#9BE15D; --fair:#FFC857; --poor:#FF6B6B;
+  --num:"Roboto Condensed","Arial Narrow",sans-serif-condensed,system-ui,sans-serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--hi);font-family:var(--sans);font-size:15px;line-height:1.55;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 80px}
+h1,h2,h3{text-wrap:balance;margin:0}
+h1{font-family:var(--num);font-weight:700;font-size:clamp(40px,7vw,72px);line-height:.95;letter-spacing:-.5px;text-transform:uppercase}
+h2{font-family:var(--num);font-weight:700;font-size:clamp(26px,3.6vw,36px);text-transform:uppercase;letter-spacing:.2px;line-height:1.05}
+h3{font-size:17px;font-weight:600}
+p{margin:0}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--lo)}
+.lead{color:var(--mid);max-width:62ch;font-size:16.5px}
+section{margin-top:72px}
+.sec-head{display:grid;gap:10px;margin-bottom:24px}
+.grad-text{background:linear-gradient(90deg,var(--rest0),var(--rest1));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tabular{font-variant-numeric:tabular-nums}
+a{color:var(--rest0)}
+:focus-visible{outline:2px solid var(--rest0);outline-offset:2px}
+
+/* ---------- hero ---------- */
+.hero{display:grid;gap:22px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px}
+.tag{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:6px 10px;border-radius:99px;border:1px solid var(--stroke);color:var(--mid);background:var(--surface)}
+
+/* ---------- studio: switcher + phone + notes ---------- */
+.studio{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:36px}
+@media (min-width:900px){.studio{grid-template-columns:412px minmax(0,1fr);align-items:start}}
+.switcher{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.switcher button{font:600 12.5px var(--sans);letter-spacing:.3px;color:var(--mid);background:var(--surface);border:1px solid var(--stroke);border-radius:99px;padding:8px 13px;cursor:pointer}
+.switcher button[aria-pressed="true"]{color:var(--bg);background:linear-gradient(90deg,var(--rest0),var(--rest1));border-color:transparent}
+.phone{width:min(400px,100%);margin:0 auto;border-radius:44px;padding:10px;background:#1a1f2a;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 30px 80px -30px rgba(46,229,192,.25)}
+.screen{position:relative;border-radius:34px;overflow:hidden;background:var(--bg);height:820px;display:flex;flex-direction:column}
+.sbar{display:flex;justify-content:space-between;padding:12px 26px 4px;font:600 12px var(--sans);color:var(--hi);flex:none}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 14px 18px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--stroke);background:rgba(5,7,12,.97);height:62px}
+.nav button{background:none;border:0;color:var(--lo);font:600 10.5px var(--sans);letter-spacing:.4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;position:relative}
+.nav button.on{color:var(--hi)}
+.nav button.on::before{content:"";position:absolute;top:0;width:28px;height:3px;border-radius:9px;background:linear-gradient(90deg,var(--rest0),var(--rest1))}
+.nav svg{width:20px;height:20px}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--surfaceHi);border:1px solid var(--stroke);color:var(--hi);font-size:12px;padding:8px 14px;border-radius:99px;white-space:nowrap;transition:opacity .3s;pointer-events:none}
+
+.notes{display:grid;gap:14px;min-width:0}
+.notes .card{background:var(--surface);border:1px solid var(--stroke);border-radius:20px;padding:22px}
+.notes ol{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:14px;counter-reset:n}
+.notes li{display:grid;grid-template-columns:26px 1fr;gap:10px;counter-increment:n}
+.notes li::before{content:counter(n);width:22px;height:22px;border-radius:50%;background:var(--surfaceHi);color:var(--rest0);font:700 12px var(--num);display:grid;place-items:center;margin-top:1px}
+.notes li b{color:var(--hi);font-weight:600}
+.notes li span{color:var(--mid);font-size:14px}
+.files{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.file{font:500 11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mid);background:var(--well);border:1px solid var(--stroke);border-radius:8px;padding:3px 8px}
+
+/* ---------- in-app components (mirror Compose) ---------- */
+.app{font-family:var(--sans);color:var(--hi);font-size:13px;line-height:1.4}
+.app .row{display:flex;align-items:center}
+.app .sp{flex:1}
+.lbl{font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--mid)}
+.lbl.lo{color:var(--lo)}
+.lbl.hi{color:var(--hi)}
+.n{font-family:var(--num);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.gcard{position:relative;background:var(--surface);border:1px solid var(--stroke);border-radius:20px;padding:16px;overflow:hidden}
+.gcard.tap{cursor:pointer}
+.gcard.tap:hover{border-color:rgba(255,255,255,.14)}
+.gcard[data-acc]::before{content:"";position:absolute;right:-30%;top:-40%;width:80%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,var(--acc),transparent);opacity:.09;pointer-events:none}
+.stack{display:grid;gap:10px}
+.sechd{display:flex;align-items:baseline;justify-content:space-between;padding:14px 4px 2px}
+.sechd .act{font-size:10px;font-weight:700;letter-spacing:1.1px;color:var(--rest0);text-transform:uppercase}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:4px 9px;border-radius:99px;border:1px solid currentColor;line-height:1.2;white-space:nowrap}
+.pill.fill{border:0;background:color-mix(in srgb,currentColor 16%,transparent)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;letter-spacing:.8px;color:var(--mid);background:var(--surface);border:1px solid var(--stroke);border-radius:99px;padding:5px 9px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.circbtn{width:32px;height:32px;border-radius:50%;background:var(--surface);border:1px solid var(--stroke);display:grid;place-items:center;color:var(--hi);cursor:pointer;flex:none}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface);border:1px solid var(--stroke);border-radius:12px;padding:3px}
+.seg button{font:600 11.5px var(--sans);color:var(--mid);background:none;border:0;border-radius:9px;padding:7px 0;cursor:pointer}
+.seg button.on{background:var(--surfaceHi);color:var(--hi)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surface);border:1px solid var(--stroke);border-radius:18px;padding:12px;cursor:pointer;min-width:0}
+.tile:hover{border-color:rgba(255,255,255,.14)}
+.tile .v{font-size:26px;line-height:1}
+.tile .u{font-size:11px;color:var(--lo);margin-left:3px}
+.status{font-size:11px;font-weight:600;display:flex;align-items:center;gap:5px;margin-top:6px}
+.muted{color:var(--mid)}
+.lo{color:var(--lo)}
+.small{font-size:11.5px}
+.hr{height:1px;background:var(--stroke);margin:12px 0}
+.bar{height:8px;border-radius:9px;background:rgba(255,255,255,.07);position:relative;overflow:hidden}
+.bar>i{position:absolute;inset:0 auto 0 0;border-radius:9px}
+svg text{font-family:var(--sans)}
+.tip{position:absolute;pointer-events:none;background:var(--surfaceHi);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 9px;font-size:11px;color:var(--hi);white-space:nowrap;transform:translate(-50%,-110%);z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.tip b{font-family:var(--num);font-size:14px}
+.chartbox{position:relative}
+.skel{background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.10),rgba(255,255,255,.04));background-size:200% 100%;animation:sh 1.3s linear infinite;border-radius:8px}
+@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadein{from{opacity:.25}to{opacity:1}}
+.fresh{animation:fadein .6s ease-out}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}.fresh{animation:none}.spin{animation:none!important}}
+.input{display:flex;align-items:center;gap:8px;background:var(--well);border:1px solid var(--stroke);border-radius:12px;padding:8px 10px}
+.input input{flex:1;min-width:0;background:none;border:0;color:var(--hi);font:700 18px var(--num);outline:none}
+.input:focus-within{border-color:var(--rest0)}
+.input .u{font-size:11px;color:var(--lo)}
+
+/* ---------- document sections ---------- */
+.diag{display:grid;gap:12px}
+@media(min-width:760px){.diag{grid-template-columns:1fr 1fr}}
+.dcard{background:var(--surface);border:1px solid var(--stroke);border-radius:18px;padding:18px;display:grid;gap:8px;min-width:0}
+.dcard .k{display:flex;gap:8px;align-items:center}
+.k .badge{font-size:10px;font-weight:700;letter-spacing:1px;padding:3px 8px;border-radius:6px;text-transform:uppercase}
+.badge.keep{background:rgba(46,229,157,.12);color:var(--top)}
+.badge.fix{background:rgba(255,200,87,.12);color:var(--fair)}
+.dcard p{color:var(--mid);font-size:14px}
+.dcard code{font:500 12px ui-monospace,Menlo,monospace;color:var(--hi);background:var(--well);padding:1px 5px;border-radius:5px}
+.principles{display:grid;gap:12px}
+@media(min-width:760px){.principles{grid-template-columns:repeat(3,1fr)}}
+.pr{border-top:2px solid var(--rest0);padding-top:14px;display:grid;gap:6px}
+.pr p{color:var(--mid);font-size:14px}
+.pr .ex{font-size:13px;color:var(--hi);background:var(--surface);border:1px solid var(--stroke);border-radius:12px;padding:10px 12px;margin-top:4px}
+.gallery{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+.gallery .gcard{display:grid;gap:8px;align-content:start}
+.gallery .gcard p{color:var(--mid);font-size:13px}
+
+.mgroup{margin-top:34px}
+.mgroup>.gh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.mgroup>.gh .sw{width:26px;height:6px;border-radius:9px}
+.mrow{display:grid;gap:10px 18px;background:var(--surface);border:1px solid var(--stroke);border-radius:16px;padding:16px 18px;margin-bottom:10px}
+@media(min-width:900px){.mrow{grid-template-columns:170px 1.15fr 1fr 1.15fr .9fr}}
+.mrow .name{font-weight:600;font-size:15px}
+.mrow .name small{display:block;color:var(--lo);font-size:11.5px;font-weight:500;margin-top:2px}
+.mrow .c{font-size:13.5px;color:var(--mid);min-width:0}
+.mrow .c::before{content:attr(data-h);display:block;font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--lo);margin-bottom:3px}
+.mrow .take{color:var(--hi)}
+.mrow .take q{quotes:none;font-style:normal}
+@media(min-width:900px){.mhead{display:grid;grid-template-columns:170px 1.15fr 1fr 1.15fr .9fr;gap:18px;padding:0 18px 8px}.mrow .c::before{display:none}}
+.mhead{display:none}
+@media(min-width:900px){.mhead{display:grid}}
+.mhead span{font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--lo)}
+
+.road{display:grid;gap:14px}
+@media(min-width:900px){.road{grid-template-columns:repeat(3,1fr)}}
+.lane{background:var(--surface);border:1px solid var(--stroke);border-radius:20px;padding:18px;display:grid;gap:12px;align-content:start;min-width:0}
+.lane h3{display:flex;align-items:center;gap:8px}
+.item{border-top:1px solid var(--stroke);padding-top:12px;display:grid;gap:6px}
+.item b{font-weight:600}
+.item p{color:var(--mid);font-size:13.5px}
+.effort{font-size:10.5px;font-weight:700;letter-spacing:1px;color:var(--lo);text-transform:uppercase}
+footer{margin-top:60px;color:var(--lo);font-size:12.5px;border-top:1px solid var(--stroke);padding-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="meta"><span class="tag">Pulse 1.1 → 1.2 proposal</span><span class="tag">Jetpack Compose</span><span class="tag">Dark palette, same tokens</span></div>
+    <h1>Pulse <span class="grad-text">Redesign</span></h1>
+    <p class="lead">Pulse already looks right: near-black canvas, neon metric gradients, condensed numerals, WHOOP-style dials. What it lacks is meaning. Most numbers arrive as a value and an average, and the reader has to work out whether it matters. This proposal keeps the visual language and changes what every screen says first: <b>how am I doing, is this normal for me, and what should I do today</b>.</p>
+  </header>
+
+  <!-- ===================== LIVE PROTOTYPE ===================== -->
+  <div class="studio" id="studio">
+    <div>
+      <div class="switcher" role="toolbar" aria-label="Choose a screen" id="switcher"></div>
+      <div class="phone">
+        <div class="screen" id="screen">
+          <div class="sbar"><span>9:41</span><span>5G ▮▮▮ 82%</span></div>
+          <div class="scroll" id="scroll"></div>
+          <nav class="nav" id="nav"></nav>
+          <div class="toast" id="toast" style="opacity:0"></div>
+        </div>
+      </div>
+      <p class="lo small" style="text-align:center;margin-top:10px">Interactive. Tap tiles and cards, switch ranges, hover or drag on charts. Sample numbers.</p>
+    </div>
+    <div class="notes" id="notes"></div>
+  </div>
+
+  <!-- ===================== DIAGNOSIS ===================== -->
+  <section id="diagnosis">
+    <div class="sec-head"><span class="eyebrow">01 · Diagnosis</span><h2>What the current build gets right, and where it leaves people guessing</h2></div>
+    <div class="diag" id="diag"></div>
+  </section>
+
+  <!-- ===================== PRINCIPLES ===================== -->
+  <section id="principles">
+    <div class="sec-head"><span class="eyebrow">02 · Principles</span><h2>Six rules every screen follows</h2></div>
+    <div class="principles" id="principles-list"></div>
+  </section>
+
+  <!-- ===================== SIGNATURE VISUALS ===================== -->
+  <section id="visuals">
+    <div class="sec-head"><span class="eyebrow">03 · New chart vocabulary</span><h2>Eight visuals that carry the redesign</h2>
+      <p class="lead">Each extends something already in <span class="file">Charts.kt</span> or <span class="file">TrendCharts.kt</span>: same stroke weights, same gradients, same 20dp cards. Hover any chart.</p></div>
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <!-- ===================== METRIC BY METRIC ===================== -->
+  <section id="metrics">
+    <div class="sec-head"><span class="eyebrow">04 · Metric by metric</span><h2>Every metric: the view, the context, the takeaway, the interaction</h2>
+      <p class="lead">Covers all 27 entries in the <span class="file">Metric</span> enum, grouped by <span class="file">MetricGroup</span>. Takeaway lines are examples of the generated sentence, written from the sample data.</p></div>
+    <div class="mhead"><span>Metric</span><span>Visualization</span><span>Context shown</span><span>Takeaway line</span><span>Interaction</span></div>
+    <div id="mgroups"></div>
+  </section>
+
+  <!-- ===================== ROADMAP ===================== -->
+  <section id="roadmap">
+    <div class="sec-head"><span class="eyebrow">05 · Roadmap</span><h2>Ship it in three passes</h2>
+      <p class="lead">Ordered by value per line of Compose changed. Quick wins reuse data the app already computes (30-day baselines, contributors, marker levels); later items need new reads or models.</p></div>
+    <div class="road" id="road"></div>
+  </section>
+
+  <footer>Pulse is a wellness app, not a medical device. Ranges cited: AHA blood pressure categories, ADA glucose cut-offs, international CGM consensus (time in range 70-180 mg/dL), Matthews 1985 HOMA-IR, FRIEND registry VO2 max norms. All numbers on this page are generated sample data.</footer>
+</div>
+
+<script>
+/* ============ helpers ============ */
+const $ = s => document.querySelector(s);
+const C = getComputedStyle(document.documentElement);
+const T = k => C.getPropertyValue('--'+k).trim();
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+const fmt = (v,d=0)=> v==null?'--':Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const TODAY = new Date(2026,10,28);
+const dayLabel = i => { const d=new Date(TODAY); d.setDate(d.getDate()-i); return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}); };
+const mean = a => a.reduce((s,x)=>s+x,0)/a.length;
+const sd = a => { const m=mean(a); return Math.sqrt(mean(a.map(x=>(x-m)**2))); };
+let gid=0; const uid=p=>p+(++gid);
+
+/* ============ sample history (365 days, index 0 = oldest, last = today) ============ */
+const N=365;
+function series(seed,base,noise,trend=0,opts={}){
+  const r=rng(seed), out=[];
+  let ar=0;
+  for(let i=0;i<N;i++){
+    ar = ar*0.55 + gauss(r)*noise*0.8;
+    let v = base + trend*(i/N - 1) + ar + (opts.weekly? Math.sin(i/7*2*Math.PI)*opts.weekly:0);
+    if(opts.min!=null) v=Math.max(opts.min,v);
+    if(opts.max!=null) v=Math.min(opts.max,v);
+    out.push(v);
+  }
+  if(opts.last!=null) out[N-1]=opts.last;
+  if(opts.last2!=null) out[N-2]=opts.last2;
+  return out;
+}
+const H = {
+  hrv: series(11,51,4.2,5,{last:53,last2:50}),
+  rhr: series(12,57,1.6,-2,{last:57,last2:58}),
+  sleep: series(13,7.45,.55,0,{min:5.2,max:9.3,last:7.63}),
+  sleepScore: series(14,82,7,2,{min:48,max:98,last:84}),
+  recovery: series(15,70,13,3,{min:18,max:99,last:74}),
+  strain: series(16,12.4,2.6,0,{min:3,max:19.5,last:9.8}),
+  steps: series(17,9100,2300,600,{min:2100,last:6420,weekly:600}),
+  active: series(18,520,140,0,{min:120,last:312}),
+  exercise: series(19,38,20,0,{min:0,last:18}),
+  distance: series(20,6.8,1.8,0,{min:1,last:4.6}),
+  bmr: series(21,1690,12,-6,{last:1688}),
+  avgHr: series(22,71,2.4,0,{last:69}),
+  vo2: series(23,45.1,.35,1.6,{last:45.1}),
+  spo2: series(24,96.6,.55,0,{min:93,max:99.4,last:97}),
+  resp: series(25,14.6,.32,0,{last:14.6}),
+  skin: series(26,0,.18,0,{last:0.1,last2:-0.05}),
+  weight: series(27,72.4,.35,0.9,{last:72.4}),
+  bodyFat: series(28,18.2,.3,0.5,{last:18.2}),
+  lean: series(29,59.2,.18,0.05,{last:59.2}),
+  glucose: series(30,97,4,0,{last:97}),
+  fasting: series(31,92,3,0,{last:92}),
+  tir: series(32,96,2,0,{max:100,last:96}),
+  sys: series(33,115,4,-1,{last:115}),
+  dia: series(34,76,3,-1,{last:76}),
+  healthAge: series(35,31.6,.12,0.9,{last:31.6}),
+};
+H.total = H.active.map((a,i)=>a+H.bmr[i]);
+H.skin[N-9]=0.62; H.skin[N-10]=0.48; // a warm-room / late-night pair
+// Rolling 30-day baseline band (mean ± 1 SD of the 30 days before each day)
+function band(a,i,w=30){const s=a.slice(Math.max(0,i-w),i);if(s.length<7)return null;const m=mean(s),d=sd(s);return [m-d,m,m+d]}
+
+/* ============ SVG primitives ============ */
+function scaleLin(d0,d1,r0,r1){return v=>r0+(v-d0)/(d1-d0||1)*(r1-r0)}
+function pathOf(pts){return pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ')}
+function smooth(pts){ if(pts.length<3) return pathOf(pts); let d='M'+pts[0][0]+' '+pts[0][1];
+  for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;
+    const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
+    d+=` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)},${c2[0].toFixed(1)} ${c2[1].toFixed(1)},${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}
+  return d}
+function grad(id,a,b,vertical=false){return `<linearGradient id="${id}" x1="0" y1="0" x2="${vertical?0:1}" y2="${vertical?1:0}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`}
+
+function dial(frac,val,suffix,label,c0,c1,size=104,stroke=9,go){
+  const id=uid('dg'), r=(size-stroke*2.4)/2, cx=size/2, circ=2*Math.PI*r, len=circ*Math.max(0,Math.min(1,frac));
+  return `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer" ${go?`data-go="${go}"`:''}>
+  <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label} ${val}${suffix}">
+   <defs>${grad(id,c1,c0)}</defs>
+   <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="${stroke}"/>
+   <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${c0}" stroke-opacity=".18" stroke-width="${stroke*2.4}" stroke-linecap="round" stroke-dasharray="${len} ${circ}" transform="rotate(-90 ${cx} ${cx})"/>
+   <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="url(#${id})" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${len} ${circ}" transform="rotate(-90 ${cx} ${cx})"/>
+   <text x="${cx}" y="${cx+size*0.105}" text-anchor="middle" fill="${T('hi')}" style="font:700 ${size*0.30}px var(--num)">${val}<tspan style="font-size:${size*0.13}px" fill="${T('mid')}">${suffix}</tspan></text>
+  </svg><span class="lbl">${label} ›</span></div>`;
+}
+
+/* Sparkline with personal band: the workhorse of tiles and trend rows */
+function bandSpark(a,days,c,{w=150,h=40,invert=false,showBand=true}={}){
+  const s=a.slice(-days), b=band(a,N-1);
+  const lo=Math.min(...s,b?b[0]:Infinity), hi=Math.max(...s,b?b[2]:-Infinity), pad=(hi-lo)*.15||1;
+  const x=scaleLin(0,s.length-1,2,w-4), y=scaleLin(lo-pad,hi+pad,h-3,3);
+  const pts=s.map((v,i)=>[x(i),y(v)]);
+  const last=pts[pts.length-1];
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" aria-hidden="true" style="display:block;overflow:visible">
+   ${showBand&&b?`<rect x="0" width="${w}" y="${y(b[2])}" height="${Math.max(1,y(b[0])-y(b[2]))}" fill="${c}" fill-opacity=".12" rx="3"/>`:''}
+   <path d="${smooth(pts)}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+   <circle cx="${last[0]}" cy="${last[1]}" r="3.2" fill="${c}" stroke="${T('surface')}" stroke-width="2"/></svg>`;
+}
+
+/* Horizontal range strip: population range, personal band, today's dot */
+function rangeStrip(v,{min,max,popLo,popHi,meLo,meHi,c,w=300,h=26,ticks=[]}){
+  const x=scaleLin(min,max,6,w-6);
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" aria-hidden="true" style="display:block">
+   <rect x="6" y="${h/2-3}" width="${w-12}" height="6" rx="3" fill="rgba(255,255,255,.07)"/>
+   ${popLo!=null?`<rect x="${x(popLo)}" y="${h/2-3}" width="${x(popHi)-x(popLo)}" height="6" rx="3" fill="rgba(255,255,255,.13)"/>`:''}
+   ${meLo!=null?`<rect x="${x(meLo)}" y="${h/2-5}" width="${Math.max(3,x(meHi)-x(meLo))}" height="10" rx="5" fill="${c}" fill-opacity=".35"/>`:''}
+   <circle cx="${x(v)}" cy="${h/2}" r="5.5" fill="${c}" stroke="${T('surface')}" stroke-width="2.5"/>
+   ${ticks.map(t=>`<text x="${x(t)}" y="${h}" font-size="8.5" text-anchor="middle" fill="${T('lo')}">${t}</text>`).join('')}
+  </svg>`;
+}
+
+/* Zone gauge for lab markers */
+function zoneGauge(v,zones,{w=300,h=34,unit=''}={}){
+  const min=zones[0].from, max=zones[zones.length-1].to, x=scaleLin(min,max,4,w-4);
+  const segs=zones.map(z=>`<rect x="${x(z.from)+1}" y="8" width="${Math.max(1,x(z.to)-x(z.from)-2)}" height="7" rx="3.5" fill="${z.c}" fill-opacity="${z.hit?1:.32}"/>`).join('');
+  const labels=zones.slice(1).map(z=>`<text x="${x(z.from)}" y="${h-2}" text-anchor="middle" font-size="8.5" fill="${T('lo')}">${z.from}</text>`).join('');
+  const xv=x(Math.min(max,Math.max(min,v)));
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" aria-hidden="true" style="display:block">${segs}
+   <path d="M${xv-5} 0 L${xv+5} 0 L${xv} 6 Z" fill="${T('hi')}"/>
+   <rect x="${xv-1}" y="6" width="2" height="11" fill="${T('hi')}"/>${labels}</svg>`;
+}
+
+/* Interactive band chart (HRV detail, gallery). Returns html; hooks attach after render. */
+const charts = {};
+function bandChart(key,a,days,c,{h=200,unit='ms',dec=0,invert=false}={}){
+  const w=360, padL=26, padR=8, padT=10, padB=20;
+  const start=N-days;
+  const vals=a.slice(start);
+  const bands=vals.map((_,i)=>band(a,start+i));
+  const ma=vals.map((_,i)=>mean(a.slice(Math.max(0,start+i-6),start+i+1)));
+  const all=vals.concat(bands.filter(Boolean).flatMap(b=>[b[0],b[2]]));
+  let lo=Math.min(...all), hi=Math.max(...all); const pad=(hi-lo)*.08; lo-=pad; hi+=pad;
+  const x=scaleLin(0,days-1,padL,w-padR), y=scaleLin(lo,hi,h-padB,padT);
+  const bpts=bands.map((b,i)=>b?[x(i),y(b[2]),y(b[0])]:null).filter(Boolean);
+  const area=bpts.length?'M'+bpts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L')+' L'+bpts.slice().reverse().map(p=>p[0].toFixed(1)+' '+p[2].toFixed(1)).join(' L')+'Z':'';
+  const ticks=[]; const step=(hi-lo)>30?10:(hi-lo)>12?5:(hi-lo)>4?2:(hi-lo)>1.5?.5:.2;
+  for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step) ticks.push(+t.toFixed(2));
+  const xl=[0,Math.round((days-1)/2),days-1];
+  const dotR = days<=31?3:days<=92?2:1.4;
+  charts[key]={a,days,start,vals,bands,ma,x,y,w,h,unit,dec,c};
+  return `<div class="chartbox" data-chart="${key}"><svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block;touch-action:none" role="img" aria-label="Daily values with your 30-day normal band">
+   ${ticks.map(t=>`<line x1="${padL}" x2="${w-padR}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(255,255,255,.05)"/><text x="${padL-5}" y="${y(t)+3}" font-size="9" text-anchor="end" fill="${T('lo')}">${t}</text>`).join('')}
+   <path d="${area}" fill="${c}" fill-opacity=".13"/>
+   ${vals.map((v,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${dotR}" fill="${c}" fill-opacity="${i===days-1?1:.45}"/>`).join('')}
+   <path d="${smooth(ma.map((v,i)=>[x(i),y(v)]))}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/>
+   <circle cx="${x(days-1)}" cy="${y(vals[days-1])}" r="5" fill="${c}" stroke="${T('surface')}" stroke-width="2.5"/>
+   ${xl.map(i=>`<text x="${x(i)}" y="${h-4}" font-size="9" text-anchor="${i===0?'start':i===days-1?'end':'middle'}" fill="${T('lo')}">${i===days-1?'Today':dayLabel(days-1-i).replace(/^\w+, /,'')}</text>`).join('')}
+   <g class="cross" style="display:none"><line y1="${padT}" y2="${h-padB}" stroke="rgba(255,255,255,.35)" stroke-dasharray="2 3"/><circle r="5" fill="${c}" stroke="${T('hi')}" stroke-width="2"/></g>
+   <rect x="${padL}" y="0" width="${w-padL-padR}" height="${h}" fill="transparent" class="hit"/>
+  </svg><div class="tip" style="display:none"></div></div>`;
+}
+function hookCharts(root){
+  root.querySelectorAll('[data-chart]').forEach(box=>{
+    const k=box.dataset.chart, ch=charts[k]; if(!ch) return;
+    const svg=box.querySelector('svg'), cross=svg.querySelector('.cross'), tip=box.querySelector('.tip');
+    const move=e=>{
+      const r=svg.getBoundingClientRect(); const px=(e.clientX-r.left)/r.width*ch.w;
+      let i=Math.round((px-ch.x(0))/(ch.x(1)-ch.x(0))); i=Math.max(0,Math.min(ch.days-1,i));
+      const v=ch.vals[i], b=ch.bands[i];
+      cross.style.display=''; cross.querySelector('line').setAttribute('x1',ch.x(i)); cross.querySelector('line').setAttribute('x2',ch.x(i));
+      const dot=cross.querySelector('circle'); dot.setAttribute('cx',ch.x(i)); dot.setAttribute('cy',ch.y(v));
+      let st=''; if(b){ st = v>b[2]?'Above your normal':v<b[0]?'Below your normal':'Within your normal'; }
+      tip.innerHTML=`${dayLabel(ch.days-1-i)}<br><b>${fmt(v,ch.dec)}</b> ${ch.unit} · ${st}${b?`<br><span style="color:${T('lo')}">Normal ${fmt(b[0],ch.dec)}–${fmt(b[2],ch.dec)} · 7-day ${fmt(ch.ma[i],ch.dec)}</span>`:''}`;
+      tip.style.display=''; tip.style.left=Math.max(70,Math.min(r.width-70,ch.x(i)/ch.w*r.width))+'px'; tip.style.top=(ch.y(v)/ch.h*r.height)+'px';
+    };
+    const out=()=>{cross.style.display='none';tip.style.display='none'};
+    svg.addEventListener('pointermove',move); svg.addEventListener('pointerdown',move); svg.addEventListener('pointerleave',out);
+  });
+  root.querySelectorAll('[data-tipbox]').forEach(box=>{
+    const tip=box.querySelector('.tip');
+    box.querySelectorAll('[data-t]').forEach(el=>{
+      el.addEventListener('pointerenter',()=>{const r=box.getBoundingClientRect(), e=el.getBoundingClientRect();tip.innerHTML=el.dataset.t;tip.style.display='';tip.style.left=Math.max(70,Math.min(r.width-70,e.left-r.left+e.width/2))+'px';tip.style.top=(e.top-r.top)+'px'});
+      el.addEventListener('pointerleave',()=>tip.style.display='none');
+    });
+  });
+}
+
+/* ---- Day timeline: hypnogram + workouts + HR curve, one 24h axis ---- */
+function dayTimeline({w=360,h=128}={}){
+  const x=scaleLin(0,24,4,w-4);
+  const r=rng(77);
+  const stages=[]; let t=-0.97; // 11:02 PM previous evening
+  const seq=['light','deep','light','rem','light','deep','light','rem','awake','light','rem','light','deep','light','rem','light','awake','light','rem'];
+  const lens=[.35,.6,.4,.25,.5,.45,.5,.35,.08,.6,.4,.45,.25,.55,.5,.3,.06,.35,.38];
+  seq.forEach((s,i)=>{stages.push([s,t,t+lens[i]]);t+=lens[i]});
+  const end=6+40/60; const scale=(end+0.97)/(t+0.97); stages.forEach(s=>{s[1]=-0.97+(s[1]+0.97)*scale;s[2]=-0.97+(s[2]+0.97)*scale});
+  const lane={awake:0,rem:1,light:2,deep:3}, col={awake:T('awake'),rem:T('rem'),light:T('light'),deep:T('deep')};
+  const sy=v=>h-44+v*8;
+  const hyp=stages.map(s=>{const a=Math.max(0,s[1]);if(s[2]<=0)return'';return `<rect x="${x(a)}" y="${sy(lane[s[0]])}" width="${Math.max(1,x(s[2])-x(a)-.6)}" height="7" rx="2" fill="${col[s[0]]}" data-t="${s[0][0].toUpperCase()+s[0].slice(1)} sleep"/>`}).join('');
+  // HR curve
+  const hr=[]; for(let hh=0;hh<=24;hh+=.25){let v= hh<6.67?52+Math.sin(hh)*2: hh<7.17?70: hh<7.8?138+Math.sin(hh*9)*6: hh<8.2?88: 66+Math.sin(hh*1.3)*6+gauss(r)*3; if(hh>18&&hh<19)v+=12; if(hh>22.9)v=58; hr.push([hh,v])}
+  const yh=scaleLin(45,160,h-52,6);
+  const hp=hr.map(p=>[x(p[0]),yh(p[1])]);
+  const area=smooth(hp)+` L${x(24)} ${h-52} L${x(0)} ${h-52} Z`;
+  const gidA=uid('hg');
+  return `<div class="chartbox" data-tipbox><svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="24-hour timeline: heart rate, workouts and sleep stages">
+   <defs><linearGradient id="${gidA}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T('heart0')}" stop-opacity=".35"/><stop offset="1" stop-color="${T('heart0')}" stop-opacity="0"/></linearGradient></defs>
+   <rect x="${x(7.17)}" y="4" width="${x(7.8)-x(7.17)}" height="${h-56}" fill="${T('steps0')}" fill-opacity=".10" rx="4" data-t="Run · 7:10–7:48 AM · 38 min · strain 6.1"/>
+   <text x="${x(7.48)}" y="14" font-size="9" text-anchor="middle" fill="${T('steps0')}">Run</text>
+   <rect x="${x(18)}" y="4" width="${x(19)-x(18)}" height="${h-56}" fill="${T('ex0')}" fill-opacity=".08" rx="4" data-t="Walk · 6:00–7:00 PM (yesterday's pattern, forecast)"/>
+   <path d="${area}" fill="url(#${gidA})"/>
+   <path d="${smooth(hp)}" fill="none" stroke="${T('heart0')}" stroke-width="1.8"/>
+   <text x="${x(7.9)}" y="${yh(140)}" font-size="9" fill="${T('mid')}">peak 146</text>
+   ${hyp}
+   ${['12A','6A','12P','6P','12A'].map((l,i)=>`<text x="${x(i*6)}" y="${h-2}" font-size="9" text-anchor="${i===0?'start':i===4?'end':'middle'}" fill="${T('lo')}">${l}</text>`).join('')}
+   <line x1="${x(14)}" x2="${x(14)}" y1="2" y2="${h-12}" stroke="rgba(255,255,255,.4)" stroke-dasharray="2 3"/><text x="${x(14)+4}" y="${h-46}" font-size="9" fill="${T('hi')}">now</text>
+  </svg><div class="tip" style="display:none"></div></div>`;
+}
+
+/* ---- Blood pressure: AHA 2D category chart ---- */
+function bpChart({w=340,h=210}={}){
+  const pl=30,pb=22,x=scaleLin(55,100,pl,w-6),y=scaleLin(95,150,h-pb,6);
+  const zones=[ // drawn largest first
+    {s:150,d:100,c:T('poor'),n:'Stage 2 · 140+/90+'},
+    {s:140,d:90,c:T('wt1'),n:'Stage 1 · 130–139/80–89'},
+    {s:130,d:80,c:T('fair'),n:'Elevated · 120–129/<80'},
+    {s:120,d:80,c:T('top'),n:'Normal · <120/<80'}];
+  const z=zones.map(q=>`<rect x="${pl}" y="${y(q.s)}" width="${x(q.d)-pl}" height="${h-pb-y(q.s)}" fill="${q.c}" fill-opacity="${q.c===T('top')?.16:.09}"/>`).join('');
+  // Elevated: sys 120-129 with dia <80 -> overlay band
+  const r=rng(9); const pts=[];
+  for(let i=0;i<14;i++){const s=H.sys[N-1-i*2], d=H.dia[N-1-i*2]; pts.push([s,d,i*2])}
+  const dots=pts.map(([s,d,i],k)=>`<circle cx="${x(d)}" cy="${y(s)}" r="${k===0?6:4.5}" fill="${T('heart0')}" fill-opacity="${k===0?1:.55}" stroke="${T('surface')}" stroke-width="2" data-t="${dayLabel(i)} · <b>${Math.round(s)}/${Math.round(d)}</b>"/>`).join('');
+  return `<div class="chartbox" data-tipbox><svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="Blood pressure readings on AHA zones">
+   ${z}
+   <line x1="${pl}" x2="${x(80)}" y1="${y(120)}" y2="${y(120)}" stroke="${T('top')}" stroke-opacity=".5"/>
+   <line x1="${x(80)}" x2="${x(80)}" y1="${y(130)}" y2="${h-pb}" stroke="${T('fair')}" stroke-opacity=".5"/>
+   ${[100,110,120,130,140].map(t=>`<text x="${pl-5}" y="${y(t)+3}" font-size="9" text-anchor="end" fill="${T('lo')}">${t}</text>`).join('')}
+   ${[60,70,80,90].map(t=>`<text x="${x(t)}" y="${h-6}" font-size="9" text-anchor="middle" fill="${T('lo')}">${t}</text>`).join('')}
+   <text x="${pl+6}" y="${y(101)}" font-size="9.5" fill="${T('top')}">Normal</text>
+   <text x="${pl+6}" y="${y(126)}" font-size="9.5" fill="${T('fair')}">Elevated</text>
+   <text x="${x(81)+4}" y="${y(101)}" font-size="9.5" fill="${T('wt1')}">Stage 1</text>
+   <text x="${x(91)+4}" y="${y(101)}" font-size="9.5" fill="${T('poor')}">Stage 2</text>
+   <text x="${w-6}" y="${h-6}" font-size="8.5" text-anchor="end" fill="${T('lo')}">diastolic →</text>
+   <text x="${pl+4}" y="14" font-size="8.5" fill="${T('lo')}">↑ systolic</text>
+   ${dots}</svg><div class="tip" style="display:none"></div></div>`;
+}
+
+/* ---- Skin temp deviation strip ---- */
+function skinStrip({w=340,h=86,nights=21}={}){
+  const s=H.skin.slice(-nights), x=scaleLin(0,nights,4,w-4), y=scaleLin(-0.8,0.8,h-14,4), bw=(w-8)/nights-3;
+  const bars=s.map((v,i)=>{const hot=v>=0.5;const c=hot?T('move1'):v>=0?T('move0'):T('oxy0');const y0=y(0),y1=y(v);
+    return `<rect x="${x(i)+1.5}" y="${Math.min(y0,y1)}" width="${bw}" height="${Math.max(1.5,Math.abs(y1-y0))}" rx="2" fill="${c}" fill-opacity="${hot?1:.6}" data-t="${dayLabel(nights-1-i)} · <b>${v>=0?'+':''}${v.toFixed(1)}°C</b>${hot?' · flagged':''}"/>`}).join('');
+  return `<div class="chartbox" data-tipbox><svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="Nightly skin temperature deviation">
+   <line x1="4" x2="${w-4}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(255,255,255,.25)"/>
+   <line x1="4" x2="${w-4}" y1="${y(.5)}" y2="${y(.5)}" stroke="${T('move1')}" stroke-opacity=".5" stroke-dasharray="3 3"/>
+   <line x1="4" x2="${w-4}" y1="${y(-.5)}" y2="${y(-.5)}" stroke="${T('oxy0')}" stroke-opacity=".4" stroke-dasharray="3 3"/>
+   <text x="${w-6}" y="${y(.5)-3}" font-size="8.5" text-anchor="end" fill="${T('move1')}">+0.5° watch</text>
+   ${bars}
+   <text x="4" y="${h-1}" font-size="9" fill="${T('lo')}">3 weeks ago</text><text x="${w-4}" y="${h-1}" font-size="9" text-anchor="end" fill="${T('lo')}">Last night</text>
+  </svg><div class="tip" style="display:none"></div></div>`;
+}
+
+/* ---- AGP: 24h glucose percentile bands ---- */
+function agp({w=340,h=150}={}){
+  const pl=28,pb=18,x=scaleLin(0,24,pl,w-6),y=scaleLin(60,190,h-pb,6);
+  const hrs=[...Array(49)].map((_,i)=>i/2);
+  const med=hrs.map(t=>88+18*Math.exp(-((t-8.3)**2)/0.8)+24*Math.exp(-((t-13.2)**2)/1.1)+28*Math.exp(-((t-19.6)**2)/1.2)+(t<6?-4:0));
+  const sp=hrs.map(t=>6+6*Math.exp(-((t-13.5)**2)/3)+8*Math.exp(-((t-19.8)**2)/2));
+  const band=(k)=>{const up=hrs.map((t,i)=>[x(t),y(med[i]+sp[i]*k)]),dn=hrs.map((t,i)=>[x(t),y(med[i]-sp[i]*k*.8)]).reverse();return pathOf(up)+' L'+dn.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L')+'Z'};
+  return `<div class="chartbox" data-tipbox><svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="Ambulatory glucose profile">
+   <rect x="${pl}" y="${y(180)}" width="${w-6-pl}" height="${y(70)-y(180)}" fill="${T('top')}" fill-opacity=".07"/>
+   <line x1="${pl}" x2="${w-6}" y1="${y(180)}" y2="${y(180)}" stroke="${T('fair')}" stroke-opacity=".5" stroke-dasharray="3 3"/>
+   <line x1="${pl}" x2="${w-6}" y1="${y(70)}" y2="${y(70)}" stroke="${T('poor')}" stroke-opacity=".5" stroke-dasharray="3 3"/>
+   <line x1="${pl}" x2="${w-6}" y1="${y(140)}" y2="${y(140)}" stroke="rgba(255,255,255,.12)"/>
+   ${[70,100,140,180].map(t=>`<text x="${pl-5}" y="${y(t)+3}" font-size="9" text-anchor="end" fill="${T('lo')}">${t}</text>`).join('')}
+   <path d="${band(2)}" fill="${T('dist0')}" fill-opacity=".14"/>
+   <path d="${band(1)}" fill="${T('dist0')}" fill-opacity=".28"/>
+   <path d="${smooth(hrs.map((t,i)=>[x(t),y(med[i])]))}" fill="none" stroke="${T('dist0')}" stroke-width="2"/>
+   ${[[8.3,'Breakfast','+18'],[13.2,'Lunch','+24'],[19.6,'Dinner','+28']].map(([t,n,d])=>`<g data-t="${n} · median peak <b>${d} mg/dL</b> · back to baseline in ~2h"><circle cx="${x(t)}" cy="${y(88+ +d)}" r="9" fill="transparent"/><circle cx="${x(t)}" cy="${y(88+ +d)}" r="3.5" fill="${T('hi')}"/></g>`).join('')}
+   ${['12A','6A','12P','6P','12A'].map((l,i)=>`<text x="${x(i*6)}" y="${h-3}" font-size="9" text-anchor="middle" fill="${T('lo')}">${l}</text>`).join('')}
+  </svg><div class="tip" style="display:none"></div></div>`;
+}
+function tirBar(){
+  const parts=[[0,'Very low <54',T('poor')],[1,'Low 54–69',T('move0')],[96,'In range 70–180',T('top')],[3,'High 181–250',T('fair')],[0,'Very high >250',T('wt1')]];
+  return `<div class="chartbox" data-tipbox><div style="display:flex;gap:2px;height:14px">${parts.filter(p=>p[0]>0).map(p=>`<div data-t="${p[1]} · <b>${p[0]}%</b>" style="flex:${p[0]};background:${p[2]};border-radius:4px"></div>`).join('')}</div><div class="tip" style="display:none"></div></div>`;
+}
+
+/* ---- Sleep regularity: floating bed→wake bars ---- */
+function regularity({w=340,h=150,nights=14}={}){
+  const r=rng(5), pl=34,x=scaleLin(-2.5,8.5,pl,w-6), rowH=(h-18)/nights;
+  const rows=[...Array(nights)].map((_,i)=>{const bed=-1+gauss(r)*.45+(i%7===5||i%7===6?.7:0), wake=6.6+gauss(r)*.25+(i%7===6||i%7===0?.6:0);return [bed,wake]});
+  rows[nights-1]=[-0.97,6.67];
+  const mb=mean(rows.map(r=>r[0])), mw=mean(rows.map(r=>r[1]));
+  const clock=v=>{let m=Math.round(((v+24)%24)*60);let hh=Math.floor(m/60)%24,mm=m%60;const ap=hh>=12?'PM':'AM';hh=hh%12||12;return `${hh}:${String(mm).padStart(2,'0')} ${ap}`};
+  return `<div class="chartbox" data-tipbox><svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="Bedtime and wake time for the last 14 nights">
+   <rect x="${x(mb-.5)}" y="0" width="${x(mb+.5)-x(mb-.5)}" height="${h-18}" fill="${T('sleep0')}" fill-opacity=".10"/>
+   <rect x="${x(mw-.5)}" y="0" width="${x(mw+.5)-x(mw-.5)}" height="${h-18}" fill="${T('sleep1')}" fill-opacity=".08"/>
+   ${rows.map(([b,wk],i)=>`<rect x="${x(b)}" y="${i*rowH+1.5}" width="${x(wk)-x(b)}" height="${rowH-3}" rx="${(rowH-3)/2}" fill="${T('sleep0')}" fill-opacity="${i===nights-1?1:.55}" data-t="${dayLabel(nights-1-i)} · ${clock(b)} → ${clock(wk)}"/>`).join('')}
+   ${[-2,0,2,4,6,8].map(t=>`<text x="${x(t)}" y="${h-3}" font-size="9" text-anchor="middle" fill="${T('lo')}">${clock(t).replace(':00','')}</text>`).join('')}
+   <text x="${pl-4}" y="${rowH*0.5+3}" font-size="8.5" text-anchor="end" fill="${T('lo')}">2 wk</text>
+   <text x="${pl-4}" y="${(nights-0.5)*rowH+3}" font-size="8.5" text-anchor="end" fill="${T('lo')}">Last</text>
+  </svg><div class="tip" style="display:none"></div></div>`;
+}
+
+/* ---- Health Age waterfall ---- */
+const AGE_FACTORS=[['Cardio fitness',-2.2,'VO2 max 45.1 · typical 43.6 at 34'],['Resting heart rate',-0.8,'57 bpm vs 65 reference'],['Daily steps',-0.5,'9,100 avg'],['HRV',-0.4,'51 ms · above typical for age'],['BMI',-0.4,'22.9'],['Sleep duration',0.2,'7h 27m avg'],['Sleep regularity',0.6,'Bedtime spread ±52 min'],['Overlap discount',0.9,'Markers overlap, sum shrunk 25%']];
+function waterfall({w=340}={}){
+  const rowH=24,h=AGE_FACTORS.length*rowH+34, pl=118, x=scaleLin(-4,1.2,pl,w-30);
+  let run=0; const rows=AGE_FACTORS.map(([n,v,d],i)=>{const a=run;run+=v;return {n,v,d,a,b:run,i}});
+  return `<div class="chartbox" data-tipbox><svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="Health Age drivers waterfall">
+   <line x1="${x(0)}" x2="${x(0)}" y1="0" y2="${h-14}" stroke="rgba(255,255,255,.25)"/>
+   ${rows.map(r=>{const y=r.i*rowH+3, c=r.n==='Overlap discount'?T('mid'):r.v<0?T('top'):T('poor');
+     return `<g data-t="${r.n} · <b>${r.v>0?'+':''}${r.v.toFixed(1)} yr</b><br>${r.d}"><text x="${pl-8}" y="${y+13}" font-size="10.5" text-anchor="end" fill="${T('mid')}">${r.n}</text>
+     <rect x="${Math.min(x(r.a),x(r.b))}" y="${y+3}" width="${Math.max(2,Math.abs(x(r.b)-x(r.a)))}" height="${rowH-9}" rx="3" fill="${c}" fill-opacity="${r.n==='Overlap discount'?.35:.85}"/>
+     <text x="${Math.max(x(r.a),x(r.b))+4}" y="${y+13}" font-size="9.5" fill="${T('hi')}">${r.v>0?'+':''}${r.v.toFixed(1)}</text></g>`}).join('')}
+   <g><text x="${pl-8}" y="${rows.length*rowH+15}" font-size="10.5" font-weight="700" text-anchor="end" fill="${T('hi')}">Health Age</text>
+   <rect x="${x(run)}" y="${rows.length*rowH+4}" width="${x(0)-x(run)}" height="${rowH-8}" rx="3" fill="url(#restg)"/>
+   <text x="${x(run)-4}" y="${rows.length*rowH+15}" font-size="10" text-anchor="end" fill="${T('hi')}">${run.toFixed(1)}</text></g>
+   <text x="${x(-3)}" y="${h-2}" font-size="9" text-anchor="middle" fill="${T('lo')}">← younger</text><text x="${x(0.8)}" y="${h-2}" font-size="9" text-anchor="middle" fill="${T('lo')}">older →</text>
+   <defs>${grad('restg',T('rest0'),T('rest1'))}</defs>
+  </svg><div class="tip" style="display:none"></div></div>`;
+}
+
+/* ---- Strain vs target ---- */
+function strainBar(v,t0,t1){
+  const x=scaleLin(0,21,0,100);
+  return `<div style="position:relative;height:12px;border-radius:9px;background:rgba(255,255,255,.07)">
+    <div style="position:absolute;left:${x(t0)}%;width:${x(t1)-x(t0)}%;top:0;bottom:0;border-radius:9px;background:${T('ex0')};opacity:.22"></div>
+    <div style="position:absolute;left:0;width:${x(v)}%;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,${T('ex1')},${T('ex0')})"></div>
+    <div style="position:absolute;left:calc(${x(v)}% - 1px);top:-3px;bottom:-3px;width:2px;background:${T('hi')};border-radius:2px"></div>
+  </div>
+  <div class="row small lo" style="justify-content:space-between;margin-top:4px"><span>0</span><span style="color:${T('ex0')}">Target ${t0}–${t1}</span><span>21</span></div>`;
+}
+
+/* ---- Recovery contributors as a stacked "how it was built" bar ---- */
+function recoveryStack(){
+  const parts=[['Sleep',30,84,T('sleep0')],['HRV',20,92,T('hrv0')],['Resting HR',20,74,T('heart0')],['Sleep debt',15,58,T('sleep1')],['Load',15,52,T('ex0')]];
+  return `<div class="chartbox" data-tipbox><div style="display:flex;gap:2px;height:22px;align-items:flex-end">${parts.map(([n,wt,s,c])=>`<div data-t="${n} · scored <b>${s}</b> · ${wt}% weight" style="flex:${wt};height:100%;background:rgba(255,255,255,.06);border-radius:4px;position:relative;overflow:hidden"><div style="position:absolute;left:0;right:0;bottom:0;height:${s}%;background:${c};opacity:.85"></div></div>`).join('')}</div>
+  <div style="display:flex;gap:2px;margin-top:5px">${parts.map(([n,wt])=>`<span style="flex:${wt};font-size:9px;color:${T('lo')};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n}</span>`).join('')}</div><div class="tip" style="display:none"></div></div>`;
+}
+
+/* ============ phone screens ============ */
+const icons={
+  home:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10v10h6v-6h6v6h6V10z"/></svg>',
+  coach:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/></svg>',
+  trends:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/></svg>',
+  you:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>',
+  back:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  chev:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>',
+  chevL:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  sync:'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
+};
+function header(){
+  return `<div class="row" style="padding-top:4px">
+    <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--rest0),var(--rest1));display:grid;place-items:center;color:var(--bg)" class="n">P</div>
+    <span class="sp"></span>
+    <span class="circbtn" style="width:30px;height:30px">${icons.chevL}</span>
+    <span class="lbl hi" style="width:112px;text-align:center;letter-spacing:1.4px;font-size:12px">TODAY</span>
+    <span class="circbtn" style="width:30px;height:30px;opacity:.35">${icons.chev}</span>
+    <span class="sp"></span>
+    <span class="chip"><span class="dot" style="background:var(--top)"></span>2M AGO</span>
+  </div>
+  <div class="lbl lo" style="text-align:center;margin-top:8px;letter-spacing:.6px;font-size:10px">Tracker data through 1:58 PM · today</div>`;
+}
+const statusOf=(v,b,hib)=>{ if(!b) return ['No baseline yet',T('lo')]; if(v>b[2]) return [hib===false?'Above normal':'Above your normal', hib===false?T('fair'):hib?T('top'):T('mid')]; if(v<b[0]) return [hib===false?'Below your normal':'Below your normal', hib===false?T('top'):hib?T('fair'):T('mid')]; return ['In your normal',T('mid')] };
+
+function overviewTile(key,name,v,unit,dec,c,hib,go,days=30){
+  const b=band(H[key],N-1); const [st,sc]=statusOf(v,b,hib);
+  const pct=b?Math.round((v-b[1])/b[1]*100):0;
+  return `<div class="tile" ${go?`data-go="${go}"`:'data-toast="Opens '+name+' detail"'}>
+    <div class="row"><span class="lbl" style="font-size:9.5px">${name}</span><span class="sp"></span><span class="lo">${icons.chev}</span></div>
+    <div style="margin-top:6px"><span class="n v">${typeof v==='string'?v:fmt(v,dec)}</span><span class="u">${unit}</span></div>
+    <div class="status" style="color:${sc}"><span class="dot" style="background:${sc}"></span>${st}${b&&Math.abs(pct)>=3?` · ${pct>0?'+':''}${pct}%`:''}</div>
+    <div style="margin-top:8px">${bandSpark(H[key],days,c,{w:150,h:34})}</div>
+    <div class="small lo" style="margin-top:4px">Normal ${b?fmt(b[0],dec)+'–'+fmt(b[2],dec):'--'}</div>
+  </div>`;
+}
+
+function scrOverview(){
+  return `<div class="app stack">
+  ${header()}
+  <div class="row" style="justify-content:space-evenly;padding-top:6px">
+    ${dial(.84,'84','%','Sleep',T('sleep0'),T('sleep1'),96,8,'hrv-sleep')}
+    ${dial(.74,'74','%','Recovery',T('good'),T('top'),118,10,'hrv-rec')}
+    ${dial(9.8/21,'9.8','','Strain',T('ex0'),T('ex1'),96,8,'hrv-strain')}
+  </div>
+
+  <div class="gcard tap" data-acc style="--acc:var(--rest0)" data-toast="Opens Coach with today's brief">
+    <div class="row"><span class="lbl hi">Today's call</span><span class="sp"></span><span class="pill fill" style="color:var(--good)">Ready · 74%</span></div>
+    <p style="font-size:17px;font-weight:600;margin-top:10px;line-height:1.3">Train as planned. Aim for <span style="color:var(--ex0)">13–16 strain</span>.</p>
+    <p class="muted" style="margin-top:6px">HRV is 6% above your normal and resting HR is steady. Sleep debt this week is 25 min, so a 10:45 PM bedtime keeps tomorrow green.</p>
+    <div style="margin-top:12px">${strainBar(9.8,13,16)}</div>
+    <p class="small muted" style="margin-top:6px"><b style="color:var(--hi)">3.2 to go.</b> About 35 min of easy running or a 70 min brisk walk.</p>
+    <div class="hr"></div>
+    <div style="font-size:10px;color:var(--lo);margin-bottom:6px;letter-spacing:.8px;font-weight:700">WHAT BUILT TODAY'S RECOVERY</div>
+    ${recoveryStack()}
+    <div class="row" style="gap:8px;margin-top:12px"><span class="pill" style="color:var(--rest0)">How hard today?</span><span class="pill" style="color:var(--rest0)">Why is load low?</span><span class="sp"></span><span class="lbl" style="color:var(--rest0)">Ask ›</span></div>
+  </div>
+
+  <div class="sechd"><span class="lbl hi">Overnight</span><span class="lbl lo" style="font-size:9.5px">vs your 30-day normal</span></div>
+  <div class="grid2">
+    ${overviewTile('hrv','HRV',53,'ms',0,T('hrv0'),true,'hrv')}
+    ${overviewTile('rhr','Resting HR',57,'bpm',0,T('heart0'),false)}
+    ${overviewTile('sleep','Sleep','7:38','h',1,T('sleep0'),true)}
+    ${overviewTile('resp','Breathing',14.6,'br/min',1,T('oxy0'),null)}
+  </div>
+
+  <div class="gcard tap" data-go="vitals" data-acc style="--acc:var(--oxy0)">
+    <div class="row"><span class="lbl hi">Vitals check</span><span class="sp"></span><span class="pill fill" style="color:var(--top)">5 of 5 normal</span></div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px;text-align:center">
+      ${[['SpO₂','97%'],['Breath','14.6'],['Skin','+0.1°'],['RHR','57'],['HRV','53']].map(([n,v])=>`<div><div style="height:30px;border-radius:9px;background:rgba(46,229,157,.12);display:grid;place-items:center" class="n" >${v}</div><div class="small lo" style="margin-top:4px;font-size:10px">${n}</div></div>`).join('')}
+    </div>
+    <p class="small muted" style="margin-top:10px">Nothing unusual last night. Pulse flags 2+ vitals outside your range together, an early sign of illness or poor recovery.</p>
+  </div>
+
+  <div class="sechd"><span class="lbl hi">Today's activity</span><span class="act">Goals</span></div>
+  <div class="gcard">
+    ${[['Steps',6420,10000,'',T('steps0'),T('steps1'),'Ahead of your usual 5,900 by 2 PM'],['Active energy',312,500,' kcal',T('move0'),T('move1'),'Your usual pace'],['Exercise',18,30,' min',T('ex0'),T('ex1'),'12 min to goal']].map(([n,v,g,u,a,b,note],i)=>`
+      <div style="${i?'margin-top:12px':''}"><div class="row"><span class="lbl" style="font-size:9.5px">${n}</span><span class="sp"></span><span class="n" style="font-size:17px">${fmt(v)}</span><span class="lo small">&nbsp;/ ${fmt(g)}${u}</span></div>
+      <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,v/g*100)}%;background:linear-gradient(90deg,${a},${b})"></i><span style="position:absolute;top:-2px;bottom:-2px;left:${i===0?59:i===1?60:50}%;width:2px;background:rgba(255,255,255,.5)" title="Usual by now"></span></div>
+      <div class="small lo" style="margin-top:3px">${note}</div></div>`).join('')}
+  </div>
+
+  <div class="sechd"><span class="lbl hi">Your day</span><span class="lbl lo" style="font-size:9.5px">sleep · workouts · heart rate</span></div>
+  <div class="gcard tap">
+    <div class="row"><span class="n" style="font-size:22px">69</span><span class="lo small">&nbsp;avg bpm</span><span class="sp"></span><span class="small muted">Sleep 11:02 PM → 6:40 AM</span></div>
+    <div style="margin-top:8px">${dayTimeline()}</div>
+    <div class="row small" style="gap:10px;margin-top:6px;flex-wrap:wrap">${[['Deep','deep','1h 22m'],['Light','light','3h 51m'],['REM','rem','1h 58m'],['Awake','awake','27m']].map(([n,k,v])=>`<span class="row" style="gap:4px"><span class="dot" style="background:var(--${k})"></span><span class="muted">${n}</span> <b>${v}</b></span>`).join('')}</div>
+  </div>
+
+  <div class="sechd"><span class="lbl hi">Long-term</span></div>
+  <div class="grid2">
+    <div class="tile" data-toast="Opens Health Age drivers">
+      <span class="lbl" style="font-size:9.5px">Health Age</span>
+      <div style="margin-top:6px"><span class="n v">31.6</span><span class="u">yrs</span></div>
+      <div class="status" style="color:var(--top)"><span class="dot" style="background:var(--top)"></span>2.6 younger</div>
+      <div class="small lo" style="margin-top:6px">Pace 0.8× · biggest lever: sleep regularity</div>
+    </div>
+    <div class="tile" data-go="metabolic">
+      <span class="lbl" style="font-size:9.5px">Metabolic</span>
+      <div style="margin-top:6px"><span class="n v">1.7</span><span class="u">HOMA-IR</span></div>
+      <div class="status" style="color:var(--good)"><span class="dot" style="background:var(--good)"></span>Insulin sensitive</div>
+      <div style="margin-top:6px">${zoneGauge(1.7,[{from:0,to:1,c:T('top')},{from:1,to:1.9,c:T('good'),hit:1},{from:1.9,to:2.9,c:T('fair')},{from:2.9,to:4,c:T('poor')}],{w:150,h:30})}</div>
+    </div>
+  </div>
+
+  <div class="gcard tap" data-go="vitals">
+    <div class="row"><span class="lbl hi">Body</span><span class="sp"></span><span class="lbl lo" style="font-size:9.5px">latest reading</span></div>
+    ${[['Weight','72.4','kg','−0.6 kg in 30 days · mostly fat',T('wt0')],['Blood pressure','115/76','mmHg','Normal · Thu',T('heart0')],['Glucose','97','mg/dL','96% in range today',T('dist0')]].map(([n,v,u,s,c],i)=>`
+      <div class="row" style="padding:9px 0;${i?'border-top:1px solid var(--stroke)':''}"><span class="dot" style="background:${c};width:8px;height:8px"></span><span style="margin-left:10px"><span class="lbl" style="font-size:9.5px">${n}</span><br><span class="small lo">${s}</span></span><span class="sp"></span><span class="n" style="font-size:20px">${v}</span><span class="lo small">&nbsp;${u}</span></div>`).join('')}
+  </div>
+  <div style="text-align:center;padding:6px 0 2px"><span class="pill" style="color:var(--mid)">Edit Overview · reorder or hide cards</span></div>
+  </div>`;
+}
+
+/* ---- Trends ---- */
+const TREND_ROWS=[
+ ['Scores','Recovery','recovery','%',0,'rest0',true],['Scores','Strain','strain','',1,'ex0',true],['Scores','Health Age','healthAge','yrs',1,'rest1',false],
+ ['Sleep','Sleep score','sleepScore','',0,'sleep0',true],['Sleep','Sleep','sleep','h',1,'sleep1',true],
+ ['Activity','Steps','steps','',0,'steps0',true],['Activity','Active energy','active','kcal',0,'move0',true],['Activity','Total energy','total','kcal',0,'move1',null],['Activity','Resting energy','bmr','kcal',0,'move1',null],['Activity','Exercise','exercise','min',0,'ex0',true],['Activity','Distance','distance','km',1,'dist0',true],
+ ['Heart','Resting HR','rhr','bpm',0,'heart0',false],['Heart','HRV','hrv','ms',0,'hrv0',true],['Heart','Average HR','avgHr','bpm',0,'heart1',null],['Heart','VO2 max','vo2','',1,'steps0',true],['Heart','Blood pressure','sys','mmHg',0,'heart0',false],
+ ['Vitals','Blood oxygen','spo2','%',0,'oxy0',true],['Vitals','Breathing rate','resp','br/min',1,'oxy1',null],['Vitals','Skin temp','skin','°C',1,'move0',null],
+ ['Body','Weight','weight','kg',1,'wt0',null],['Body','Body fat','bodyFat','%',1,'wt1',false],['Body','Lean mass','lean','kg',1,'wt0',true],
+ ['Metabolic','Glucose','glucose','mg/dL',0,'dist0',null],['Metabolic','Fasting glucose','fasting','mg/dL',0,'dist0',false],['Metabolic','Time in range','tir','%',0,'top',true],
+];
+const RANGES={W:7,M:30,'3M':90,Y:365};
+let trendRange='M', trendGroup='All', detailRange='3M';
+function periodStats(key,days){const a=H[key];const cur=a.slice(N-days),prev=a.slice(N-2*days,N-days);const m=mean(cur),p=prev.length?mean(prev):null;return {m,p,delta:p!=null?m-p:null,z:p!=null?(m-p)/(sd(a.slice(-180))||1):0}}
+function scrTrends(){
+  const days=RANGES[trendRange];
+  const rows=TREND_ROWS.filter(r=>trendGroup==='All'||r[0]===trendGroup);
+  const movers=TREND_ROWS.map(r=>({r,s:periodStats(r[2],days)})).filter(o=>o.s.delta!=null).sort((a,b)=>Math.abs(b.s.z)-Math.abs(a.s.z)).slice(0,3);
+  const deltaChip=(r,s)=>{ if(s.delta==null)return''; const d=s.delta; const tiny=Math.abs(d)<(r[4]?0.05:0.5)*(r[2]==='steps'?100:1); if(tiny)return`<span class="small lo">No change</span>`; const up=d>0; const good=r[6]==null?null:(r[6]===up);const c=good==null?T('mid'):good?T('top'):T('poor'); return `<span class="small" style="color:${c};font-weight:600">${up?'▲':'▼'} ${fmt(Math.abs(d),r[4])}</span>` };
+  const label=r=>r[2]==='sys'?`${fmt(periodStats('sys',days).m)}/${fmt(periodStats('dia',days).m)}`:fmt(periodStats(r[2],days).m,r[4]);
+  let html=`<div class="app stack">
+   <div style="padding-top:8px"><div class="lbl lo">${({W:'Last 7 days',M:'Last 30 days','3M':'Last 3 months',Y:'Last 12 months'})[trendRange]}</div><div style="font-size:28px;font-weight:700;letter-spacing:-.8px">Trends</div></div>
+   <div class="seg" data-seg="trend">${Object.keys(RANGES).map(k=>`<button class="${k===trendRange?'on':''}" data-range="${k}">${k==='W'?'Week':k==='M'?'Month':k==='3M'?'3 Months':'Year'}</button>`).join('')}</div>
+   <div style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px">${['All','Scores','Sleep','Activity','Heart','Vitals','Body','Metabolic'].map(g=>`<button data-group="${g}" class="chip" style="cursor:pointer;flex:none;${g===trendGroup?'color:var(--bg);background:var(--hi);border-color:var(--hi)':''}">${g}</button>`).join('')}</div>
+   ${trendGroup==='All'?`<div class="gcard" data-acc style="--acc:var(--ex1)"><div class="lbl hi">Biggest movers</div><p class="small lo" style="margin-top:2px">Largest change vs the period before, relative to how much each metric usually varies</p>
+     ${movers.map(({r,s},i)=>`<div class="row" style="padding:9px 0;${i?'border-top:1px solid var(--stroke)':''};cursor:pointer" ${r[2]==='hrv'?'data-go="hrv"':''}><span class="dot" style="background:var(--${r[5]})"></span><span style="margin-left:9px;font-weight:600">${r[1]}</span><span class="sp"></span>${deltaChip(r,s)}<span class="small lo">&nbsp;${r[3]}</span></div>`).join('')}</div>`:''}`;
+  let lastG='';
+  rows.forEach(r=>{
+    if(r[0]!==lastG){ html+=`<div class="sechd"><span class="lbl hi">${r[0]}</span></div>`; lastG=r[0]; }
+    const s=periodStats(r[2],days), b=band(H[r[2]],N-1);
+    html+=`<div class="gcard tap" style="padding:12px 14px" ${r[2]==='hrv'?'data-go="hrv"':`data-toast="Opens ${r[1]} detail"`}>
+      <div class="row" style="gap:10px"><div style="width:96px;flex:none"><div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r[1]}</div><div class="small lo">${days===7?'7-day':'Period'} avg</div></div>
+      <div style="flex:1;min-width:0">${bandSpark(H[r[2]],Math.min(days,days===365?365:days),T(r[5]),{w:120,h:30})}</div>
+      <div style="text-align:right;flex:none;min-width:70px"><div><span class="n" style="font-size:19px">${label(r)}</span><span class="small lo"> ${r[3]}</span></div>${deltaChip(r,s)}</div></div></div>`;
+  });
+  return html+`<p class="small lo" style="text-align:center;padding:8px">Shaded band = your normal range (30-day mean ± 1 SD)</p></div>`;
+}
+
+/* ---- HRV detail ---- */
+function scrHrv(){
+  const days=RANGES[detailRange], a=H.hrv, b=band(a,N-1);
+  const st=periodStats('hrv',days);
+  const ma7=mean(a.slice(-7)), maOld=mean(a.slice(N-90,N-83));
+  return `<div class="app stack">
+   <div class="row" style="padding-top:6px;gap:12px"><span class="circbtn" data-go="overview" aria-label="Back">${icons.back}</span><span style="font-size:21px;font-weight:700;letter-spacing:-.5px;flex:1;line-height:1.1">Heart rate variability</span><span class="pill" style="color:var(--rest0)" data-toast="Opens Coach with HRV question">✦ Ask</span></div>
+   <div class="seg">${Object.keys(RANGES).map(k=>`<button class="${k===detailRange?'on':''}" data-drange="${k}">${k==='W'?'Week':k==='M'?'Month':k==='3M'?'3 Months':'Year'}</button>`).join('')}</div>
+   <div class="gcard" data-acc style="--acc:var(--hrv0)">
+     <div class="lbl lo">Last night · ${dayLabel(0)}</div>
+     <div class="row" style="align-items:flex-end;margin-top:4px"><span class="n" style="font-size:46px;line-height:1">53</span><span class="lo" style="margin:0 0 6px 4px">ms</span><span class="sp"></span><span class="pill fill" style="color:var(--top);margin-bottom:6px">▲ Above your normal</span></div>
+     <p class="small muted" style="margin-top:2px">Your normal: <b style="color:var(--hi)">${fmt(b[0])}–${fmt(b[2])} ms</b> · ${({W:'7-day',M:'30-day','3M':'3-month',Y:'12-month'})[detailRange]} average ${fmt(st.m)} ms</p>
+     <div style="margin-top:12px">${bandChart('hrv',a,days,T('hrv0'))}</div>
+     <div class="row small" style="gap:12px;margin-top:6px;flex-wrap:wrap"><span class="row" style="gap:5px"><span style="width:14px;height:8px;border-radius:3px;background:var(--hrv0);opacity:.3"></span><span class="muted">Your normal</span></span><span class="row" style="gap:5px"><span style="width:14px;height:2px;background:var(--hrv0)"></span><span class="muted">7-day average</span></span><span class="row" style="gap:5px"><span class="dot" style="background:var(--hrv0);opacity:.5"></span><span class="muted">Nightly</span></span></div>
+   </div>
+   <div class="gcard" data-acc style="--acc:var(--rest0)">
+     <div class="lbl hi">What it means</div>
+     <p style="margin-top:8px;font-size:14px;line-height:1.45">A good sign. Your 7-day average rose from <b>${fmt(maOld)}</b> to <b>${fmt(ma7)} ms</b> over three months, while your bedtime got more regular. Last night counts toward a 92/100 HRV contribution to Recovery.</p>
+   </div>
+   <div class="gcard">
+     <div class="lbl hi">For your age</div>
+     <p class="small lo" style="margin-top:2px">Typical nightly RMSSD for men 30-39</p>
+     <div style="margin-top:10px">${rangeStrip(53,{min:15,max:90,popLo:28,popHi:62,meLo:b[0],meHi:b[2],c:T('hrv0'),ticks:[20,40,60,80]})}</div>
+     <p class="small muted" style="margin-top:4px">About the 68th percentile. Grey is the middle 80% of people your age; teal is your own range.</p>
+   </div>
+   <div class="gcard">
+     <div class="lbl hi">What moves it for you</div>
+     <p class="small lo" style="margin-top:2px">Last 90 nights · associations, not proof of cause</p>
+     <div class="chartbox" data-tipbox style="margin-top:10px">${[['Slept 7.5h or more','+5',T('top'),62],['Bedtime within 30 min of usual','+3',T('top'),45],['Strain 16+ the day before','−4',T('poor'),52],['Bedtime after midnight','−6',T('poor'),75]].map(([n,d,c,w])=>`
+       <div style="margin-top:8px" data-t="${n} · <b>${d} ms</b> vs other nights"><div class="row small"><span class="muted">${n}</span><span class="sp"></span><b style="color:${c}">${d} ms</b></div><div class="bar" style="height:6px;margin-top:4px"><i style="width:${w}%;background:${c};opacity:.8"></i></div></div>`).join('')}<div class="tip" style="display:none"></div></div>
+   </div>
+   <div class="gcard"><div class="grid2" style="gap:14px">
+     ${[['Highest',fmt(Math.max(...a.slice(-days))),'ms'],['Lowest',fmt(Math.min(...a.slice(-days))),'ms'],['Night-to-night swing',fmt(sd(a.slice(-days))/st.m*100)+'%','CV · steady under 15%'],['Nights tracked',days-1,`of ${days}`]].map(([l,v,s])=>`<div><div class="lbl lo">${l}</div><div class="n" style="font-size:24px;margin-top:2px">${v}</div><div class="small lo">${s}</div></div>`).join('')}
+   </div></div>
+   <div class="gcard"><div class="row"><span style="font-weight:600">How it works</span><span class="sp"></span><span class="lo">${icons.chev}</span></div><p class="small muted" style="margin-top:6px">RMSSD, the variation between heartbeats measured during sleep. Collapsed by default; one tap to read.</p></div>
+   <div class="gcard"><div style="font-weight:600;margin-bottom:4px">History</div>
+     ${[0,1,2,3,4].map(i=>{const v=a[N-1-i],bb=band(a,N-1-i);const s=statusOf(v,bb,true);return `<div class="row" style="padding:9px 0;border-top:1px solid var(--stroke)"><span class="small muted" style="width:96px">${i?dayLabel(i):'Today'}</span><span style="flex:1;margin-right:10px">${rangeStrip(v,{min:30,max:70,meLo:bb[0],meHi:bb[2],c:T('hrv0'),h:16,w:140})}</span><span class="n" style="font-size:16px">${fmt(v)}</span><span class="dot" style="background:${s[1]};margin-left:8px"></span></div>`}).join('')}
+   </div>
+  </div>`;
+}
+
+/* ---- Vitals & body ---- */
+function vitalRow(name,v,unit,dec,key,c,opts){
+  const b=band(H[key],N-1);
+  return `<div style="padding:10px 0;border-top:1px solid var(--stroke)">
+   <div class="row"><span class="lbl" style="font-size:9.5px">${name}</span><span class="sp"></span><span class="n" style="font-size:20px">${typeof v==='string'?v:fmt(v,dec)}</span><span class="small lo">&nbsp;${unit}</span></div>
+   ${rangeStrip(typeof v==='string'?parseFloat(v):v,{...opts,meLo:b[0],meHi:b[2],c})}
+   <div class="small lo">${opts.note}</div></div>`;
+}
+function scrVitals(){
+  return `<div class="app stack">
+   <div class="row" style="padding-top:6px;gap:12px"><span class="circbtn" data-go="overview" aria-label="Back">${icons.back}</span><span style="font-size:21px;font-weight:700;letter-spacing:-.5px;flex:1">Vitals & body</span></div>
+   <div class="gcard" data-acc style="--acc:var(--top)">
+     <div class="row"><span class="lbl hi">Last night</span><span class="sp"></span><span class="pill fill" style="color:var(--top)">All in your range</span></div>
+     <p class="small muted" style="margin-top:6px">Teal shows your 30-day range, grey the typical adult range.</p>
+     ${vitalRow('Blood oxygen',97,'%',0,'spo2',T('oxy0'),{min:88,max:100,popLo:95,popHi:100,ticks:[90,95,100],note:'0 nights under 94% this month'})}
+     ${vitalRow('Breathing rate',14.6,'br/min',1,'resp',T('oxy1'),{min:10,max:22,popLo:12,popHi:20,ticks:[12,16,20],note:'Very stable. A jump of 1.5+ is flagged.'})}
+     ${vitalRow('Resting heart rate',57,'bpm',0,'rhr',T('heart0'),{min:40,max:90,popLo:50,popHi:80,ticks:[50,60,70,80],note:'Steady for 9 days'})}
+   </div>
+   <div class="gcard">
+     <div class="row"><span class="lbl hi">Skin temperature</span><span class="sp"></span><span class="n" style="font-size:20px">+0.1</span><span class="small lo">&nbsp;°C vs baseline</span></div>
+     <div style="margin-top:10px">${skinStrip()}</div>
+     <p class="small muted" style="margin-top:6px">One warm pair of nights 9 days ago (+0.6°). Resting HR didn't rise with it, so it was likely the room.</p>
+   </div>
+   <div class="gcard" data-acc style="--acc:var(--heart0)">
+     <div class="row"><span class="lbl hi">Blood pressure</span><span class="sp"></span><span class="pill fill" style="color:var(--top)">Normal</span></div>
+     <div class="row" style="align-items:flex-end;margin-top:6px"><span class="n" style="font-size:36px;line-height:1">115/76</span><span class="small lo" style="margin:0 0 4px 6px">mmHg · Thu 8:05 AM</span></div>
+     <div style="margin-top:10px">${bpChart()}</div>
+     <div class="grid2" style="margin-top:8px"><div><div class="lbl lo">Morning avg</div><div class="n" style="font-size:18px">114/75</div></div><div><div class="lbl lo">Evening avg</div><div class="n" style="font-size:18px">118/78</div></div></div>
+     <p class="small muted" style="margin-top:8px">14 readings in 4 weeks, all normal. Measuring at the same time each morning makes the trend more reliable.</p>
+   </div>
+   <div class="gcard" data-acc style="--acc:var(--wt0)">
+     <div class="row"><span class="lbl hi">Weight</span><span class="sp"></span><span class="n" style="font-size:20px">72.4</span><span class="small lo">&nbsp;kg</span></div>
+     <div style="margin-top:8px">${bandChart('wt',H.weight,90,T('wt0'),{h:130,unit:'kg',dec:1})}</div>
+     <div style="margin-top:10px;font-size:10px;color:var(--lo);font-weight:700;letter-spacing:.8px">WHERE THE −0.6 KG CAME FROM · 30 DAYS</div>
+     <div style="display:flex;gap:2px;height:12px;margin-top:6px"><div style="flex:5;background:var(--wt0);border-radius:4px"></div><div style="flex:1;background:var(--wt1);opacity:.6;border-radius:4px"></div></div>
+     <div class="row small" style="justify-content:space-between;margin-top:4px"><span class="muted">Fat −0.5 kg · body fat 18.2%</span><span class="muted">Lean −0.1 kg</span></div>
+   </div>
+  </div>`;
+}
+
+/* ---- Metabolic & labs ---- */
+function labCalc(){
+  const g=+($('#lab-g')?.value||92), i=+($('#lab-i')?.value||7.5), tg=+($('#lab-tg')?.value||90), hdl=+($('#lab-hdl')?.value||56);
+  const homa=g*i/405, tyg=Math.log(tg*g/2), ratio=tg/hdl;
+  const lvl=(v,a,b,c)=>v<a?['Optimal',T('top')]:v<b?['Normal',T('good')]:v<=c?['Borderline',T('fair')]:['High',T('poor')];
+  const out=$('#lab-out'); if(!out)return;
+  out.innerHTML=[['HOMA-IR',homa.toFixed(1),lvl(homa,1,1.9,2.9)],['TyG',tyg.toFixed(2),lvl(tyg,8,8.5,8.79)],['TG/HDL',ratio.toFixed(1),lvl(ratio,1,2,3)]].map(([n,v,[l,c]])=>`<div><div class="lbl lo">${n}</div><div class="n" style="font-size:20px">${isFinite(+v)?v:'--'}</div><div class="small" style="color:${c};font-weight:600">${l}</div></div>`).join('');
+}
+function scrMetabolic(){
+  const Z=(arr)=>arr.map(([f,t,c,hit])=>({from:f,to:t,c:T(c),hit}));
+  const marker=(n,v,unit,zones,level,lc,note)=>`<div style="padding:12px 0;border-top:1px solid var(--stroke)"><div class="row"><span style="font-weight:600">${n}</span><span class="sp"></span><span class="n" style="font-size:20px">${v}</span><span class="small lo">&nbsp;${unit}</span><span class="small" style="color:${lc};font-weight:700;margin-left:8px;width:62px;text-align:right">${level}</span></div><div style="margin-top:6px">${zoneGauge(parseFloat(v),zones)}</div><div class="small lo">${note}</div></div>`;
+  return `<div class="app stack">
+   <div class="row" style="padding-top:6px;gap:12px"><span class="circbtn" data-go="overview" aria-label="Back">${icons.back}</span><span style="font-size:21px;font-weight:700;letter-spacing:-.5px;flex:1">Metabolic health</span></div>
+   <div class="gcard" data-acc style="--acc:var(--wt0)">
+     <div class="row"><span class="lbl hi">Insulin sensitivity</span><span class="sp"></span><span class="lbl lo" style="font-size:9px">Labs Oct 14 + Health Connect</span></div>
+     <div class="row" style="align-items:flex-end;margin-top:8px"><div><div class="lbl lo">HOMA-IR</div><span class="n" style="font-size:44px;line-height:1">1.7</span></div><span class="sp"></span><span class="pill fill" style="color:var(--good);margin-bottom:4px">Insulin sensitive</span></div>
+     <div style="margin-top:10px">${zoneGauge(1.7,Z([[0,1,'top'],[1,1.9,'good',1],[1.9,2.9,'fair'],[2.9,4,'poor']]))}</div>
+     <p class="small muted" style="margin-top:6px">Normal, 0.2 below the borderline line. Daily steps and fasting glucose are steady, so a retest in 6-12 months is enough.</p>
+     ${marker('TyG index','8.33','',Z([[7,8,'top'],[8,8.5,'good',1],[8.5,8.8,'fair'],[8.8,9.6,'poor']]),'Normal',T('good'),'Triglycerides 90 × glucose 92')}
+     ${marker('TG / HDL','1.6','',Z([[0,1,'top'],[1,2,'good',1],[2,3,'fair'],[3,5,'poor']]),'Normal',T('good'),'Triglycerides 90 ÷ HDL 56 mg/dL')}
+     ${marker('Fasting glucose','92','mg/dL',Z([[70,90,'top'],[90,100,'good',1],[100,126,'fair'],[126,140,'poor']]),'Normal',T('good'),'Lab result · CGM fasting avg 91')}
+     ${marker('HbA1c','5.3','%',Z([[4.5,5.4,'top',1],[5.4,5.7,'good'],[5.7,6.5,'fair'],[6.5,7,'poor']]),'Optimal',T('top'),'Also lowers Health Age by 0.1 yr')}
+   </div>
+   <div class="gcard" data-acc style="--acc:var(--dist0)">
+     <div class="row"><span class="lbl hi">Glucose today</span><span class="sp"></span><span class="lbl lo" style="font-size:9px">CGM · 14-day profile</span></div>
+     <div class="row" style="align-items:flex-end;margin-top:6px;gap:16px"><div><span class="n" style="font-size:32px">97</span><span class="small lo"> mg/dL avg</span></div><div><span class="n" style="font-size:22px">96%</span><span class="small lo"> in range</span></div><div><span class="n" style="font-size:22px">17%</span><span class="small lo"> CV</span></div></div>
+     <div style="margin-top:10px">${tirBar()}</div>
+     <div class="row small" style="justify-content:space-between;margin-top:4px"><span class="lo">Low 1%</span><span style="color:var(--top)">In range 96%</span><span class="lo">High 3%</span></div>
+     <div style="margin-top:12px">${agp()}</div>
+     <p class="small muted" style="margin-top:6px">Line is your median day; darker band holds half your readings. Dinner gives the biggest rise (+28). A 10-minute walk after dinner usually halves it.</p>
+   </div>
+   <div class="gcard">
+     <div class="row"><span class="lbl hi">Add lab results</span><span class="sp"></span><div class="seg" style="width:130px;padding:2px"><button class="on" style="padding:4px 0">mg/dL</button><button style="padding:4px 0">mmol/L</button></div></div>
+     <p class="small lo" style="margin-top:4px">Type values straight from your report. Results update as you type.</p>
+     <div class="row" style="gap:8px;margin-top:10px"><span class="chip">Test date · Oct 14, 2026</span><span class="chip" style="color:var(--rest0)">Scan report</span></div>
+     <div class="grid2" style="margin-top:10px">
+       ${[['lab-g','Fasting glucose',92,'mg/dL'],['lab-i','Fasting insulin',7.5,'µIU/mL'],['lab-tg','Triglycerides',90,'mg/dL'],['lab-hdl','HDL',56,'mg/dL']].map(([id,l,v,u])=>`<label style="display:grid;gap:4px"><span class="small muted">${l}</span><span class="input"><input id="${id}" inputmode="decimal" value="${v}" aria-label="${l}"><span class="u">${u}</span></span></label>`).join('')}
+     </div>
+     <div id="lab-out" class="row" style="justify-content:space-between;margin-top:14px;text-align:left;gap:8px"></div>
+   </div>
+  </div>`;
+}
+
+/* ---- Loading / progressive ---- */
+let loadStage=0, loadTimer=null;
+function scrLoading(){
+  const s=loadStage;
+  const skelTile=`<div class="tile" style="cursor:default"><div class="skel" style="height:10px;width:60%"></div><div class="skel" style="height:24px;width:45%;margin-top:10px"></div><div class="skel" style="height:30px;margin-top:12px"></div></div>`;
+  const pend=(name,pct,done)=>done?`<span class="chip fresh" style="color:var(--top)"><span class="dot" style="background:var(--top)"></span>${name} ready</span>`:`<span class="chip"><span class="spin" style="display:inline-flex;animation:spin .9s linear infinite">${icons.sync}</span>${name} · ${pct}%</span>`;
+  return `<div class="app stack">
+   ${header().replace('2M AGO','SYNCING')}
+   <div class="gcard" style="padding:12px 14px">
+     <div class="row"><span class="lbl hi">Reading your history</span><span class="sp"></span><button class="pill" style="color:var(--rest0);background:none;cursor:pointer" data-replay>Replay</button></div>
+     <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">
+      <span class="chip" style="color:var(--top)"><span class="dot" style="background:var(--top)"></span>Last 7 days</span>
+      <span class="chip" style="color:var(--top)"><span class="dot" style="background:var(--top)"></span>12 months of totals</span>
+      ${pend('Heart rate',s>=1?100:38,s>=1)}${pend('Total energy',s>=2?100:s>=1?55:12,s>=2)}
+     </div>
+     <p class="small lo" style="margin-top:8px">Everything you can see is final. Cards still waiting show where they will appear, so nothing jumps.</p>
+   </div>
+   <div class="row" style="justify-content:space-evenly;padding-top:6px">
+    ${dial(.84,'84','%','Sleep',T('sleep0'),T('sleep1'),96,8)}
+    ${dial(.74,'74','%','Recovery',T('good'),T('top'),118,10)}
+    ${dial(9.8/21,'9.8','','Strain',T('ex0'),T('ex1'),96,8)}
+   </div>
+   <div class="sechd"><span class="lbl hi">Overnight</span></div>
+   <div class="grid2">${overviewTile('hrv','HRV',53,'ms',0,T('hrv0'),true)}${overviewTile('rhr','Resting HR',57,'bpm',0,T('heart0'),false)}</div>
+   <div class="sechd"><span class="lbl hi">Your day</span><span class="lbl lo" style="font-size:9.5px">${s>=1?'':'waiting for heart rate'}</span></div>
+   ${s>=1?`<div class="gcard fresh"><div class="row"><span class="n" style="font-size:22px">69</span><span class="lo small">&nbsp;avg bpm</span></div><div style="margin-top:8px">${dayTimeline()}</div></div>`
+     :`<div class="gcard"><div class="skel" style="height:18px;width:30%"></div><div class="skel" style="height:96px;margin-top:12px"></div><div class="skel" style="height:8px;margin-top:10px;width:80%"></div></div>`}
+   <div class="sechd"><span class="lbl hi">Energy</span></div>
+   ${s>=2?`<div class="gcard fresh"><div class="row"><span class="lbl" style="font-size:9.5px">Total energy</span><span class="sp"></span><span class="n" style="font-size:20px">2,000</span><span class="small lo">&nbsp;kcal so far</span></div>
+      <div style="display:flex;gap:2px;height:10px;margin-top:8px"><div style="flex:1688;background:var(--move1);opacity:.55;border-radius:4px"></div><div style="flex:312;background:var(--move0);border-radius:4px"></div></div><div class="row small" style="justify-content:space-between;margin-top:4px"><span class="lo">Resting 1,688</span><span class="lo">Active 312</span></div></div>`
+     :`<div class="gcard"><div class="row"><div class="skel" style="height:12px;width:35%"></div><span class="sp"></span><div class="skel" style="height:20px;width:22%"></div></div><div class="skel" style="height:10px;margin-top:12px"></div></div>`}
+   ${skelTile.replace('class="tile"','class="tile" style="display:none"')}
+  </div>`;
+}
+function runLoading(){ clearTimeout(loadTimer); loadStage=0; render(); loadTimer=setTimeout(()=>{loadStage=1;if(cur==='loading')render(); loadTimer=setTimeout(()=>{loadStage=2;if(cur==='loading')render()},2200)},2200); }
+
+/* ============ screen registry + notes ============ */
+const SCREENS={
+ overview:{label:'Overview',nav:'home',fn:scrOverview,title:'Overview: answer first, detail second',notes:[
+  ['Dials stay, verdict joins them.','Coach brief and Strain Coach merge into one "Today\'s call" card: a one-line instruction, why, and the strain left to reach the target.'],
+  ['Recovery shows what built it.','The five weighted contributors from Scores.restScore render as a stacked bar, so a 74 says why it is 74.'],
+  ['Overnight tiles replace StatRow lists.','Each tile: value, a status word against your 30-day band, a sparkline with the band shaded, and the band in numbers.'],
+  ['Vitals collapse into a check.','"5 of 5 normal" is the summary; the full rows live one tap away on Vitals & body.'],
+  ['One 24h timeline.','The heart rate curve, workouts and hypnogram share one time axis instead of three separate cards. Hover the bands.'],
+  ['Long-term is compact.','Health Age and Metabolic become two tiles, with the full cards one tap away.']],
+  files:['TodayScreen.kt','Whoop.kt · StatRow','Cards.kt · GlassCard','Charts.kt · Hypnogram, SmoothAreaChart','Scores.kt']},
+ trends:{label:'Trends',nav:'trends',fn:scrTrends,title:'Trends: scan 25 metrics in one screen',notes:[
+  ['Group chips filter the list.','MetricGroup already exists; chips turn the 25-card scroll into a filtered view. Try "Heart".'],
+  ['Biggest movers on top.','Changes ranked by size relative to each metric\'s normal variation, so a 1.2 point VO2 max gain outranks 300 steps.'],
+  ['Compact rows instead of 110dp charts.','Name, sparkline with personal band, period value, delta. Roughly 3× more metrics per screen; the full chart is one tap away.'],
+  ['Deltas keep their meaning.','Colour still follows higherIsBetter; neutral metrics (weight, total energy) stay grey.']],
+  files:['TrendsScreen.kt','Periods.kt','TrendCharts.kt']},
+ hrv:{label:'HRV detail',nav:'home',fn:scrHrv,title:'Metric detail: HRV as the template',notes:[
+  ['A status pill before the number\'s history.','"Above your normal" uses the 30-day mean ± 1 SD band that Recovery already computes.'],
+  ['The band is drawn on the chart.','Nightly dots, a 7-day average line and the moving normal band. Drag to scrub: the tooltip names the status for every night.'],
+  ['"What it means" sentence.','Generated from trend direction plus the biggest co-moving behaviour. The same slot the Coach can expand.'],
+  ['Population context.','Your range against people your age, so a 53 means something on day one, before a baseline exists.'],
+  ['What moves it for you.','Simple splits of your own nights (sleep length, bedtime, prior strain). Labelled as associations.'],
+  ['History rows get a range strip.','Each night is placed inside its own band instead of a bar scaled to the maximum.']],
+  files:['MetricDetailScreen.kt','TrendCharts.kt · TrendChart','Periods.kt','new: data/Insights.kt']},
+ vitals:{label:'Vitals & body',nav:'home',fn:scrVitals,title:'Vitals & body: ranges, not rows',notes:[
+  ['Every vital on a range strip.','Grey is the adult reference range, teal your own range, the dot is last night. You can read it in a second.'],
+  ['Skin temp as a deviation strip.','Nightly bars around zero with a ±0.5° watch line, the way the metric is actually defined (change from baseline).'],
+  ['Blood pressure on AHA zones.','Systolic and diastolic plotted together on the category chart, so a pair is never split across two lines.'],
+  ['Weight is decomposed.','When body fat and lean mass exist, the change is split into fat vs lean, the question people actually have.']],
+  files:['new: VitalsScreen.kt','TodayScreen.kt · VitalsAndBody','Charts.kt','MetricDetailScreen.kt · BloodPressureCard']},
+ metabolic:{label:'Metabolic & labs',nav:'you',fn:scrMetabolic,title:'Metabolic & labs: gauges and fast entry',notes:[
+  ['Each marker on its cut-off gauge.','The ranges from Metabolic.kt (HOMA-IR, TyG, TG/HDL, ADA glucose, HbA1c) become zone bars with your marker.'],
+  ['Distance to the next zone.','"0.2 below the borderline line" is more useful than "Normal".'],
+  ['CGM gets an AGP.','Median day with 25-75 and 5-95 bands over the 70-180 target, plus a 5-band time-in-range bar.'],
+  ['Lab entry without steppers.','Four numeric fields, a unit toggle and a live result. Edit a field: HOMA-IR, TyG and TG/HDL recalculate as you type.']],
+  files:['ProfileScreen.kt · LabResults','HealthAgeUi.kt · LabEditor, StepperRow','MetabolicUi.kt','Metabolic.kt']},
+ loading:{label:'Loading states',nav:'home',fn:scrLoading,title:'Progressive loading: reserve the space',notes:[
+  ['Show what is final.','Dials and overnight tiles come from the first 7-day read and render at once.'],
+  ['Name what is still loading.','SLOW_TYPES (heart rate, total energy) get progress chips instead of silently popping in 20 s later.'],
+  ['Skeletons hold the layout.','Cards that depend on slow types render as shimmering placeholders of the final size, so nothing shifts.'],
+  ['Fade in, don\'t jump.','Each card fades in when its data arrives. Tap Replay to watch the sequence.']],
+  files:['HealthViewModel.kt','HealthRepository.kt · SLOW_TYPES','TodayScreen.kt · HeartCard, KeyStats','Cards.kt (new Skeleton)']},
+};
+let cur='overview';
+function toast(msg){const t=$('#toast');t.textContent=msg;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,1600)}
+function render(){
+  const s=SCREENS[cur];
+  $('#scroll').innerHTML=s.fn();
+  hookCharts($('#scroll'));
+  if(cur==='metabolic'){labCalc();['lab-g','lab-i','lab-tg','lab-hdl'].forEach(id=>$('#'+id).addEventListener('input',labCalc))}
+  $('#switcher').innerHTML=Object.entries(SCREENS).map(([k,v])=>`<button aria-pressed="${k===cur}" data-screen="${k}">${v.label}</button>`).join('');
+  $('#nav').innerHTML=[['home','Overview','overview'],['coach','Coach',null],['trends','Trends','trends'],['you','You','metabolic']].map(([ic,l,go])=>`<button class="${s.nav===ic?'on':''}" ${go?`data-go="${go}"`:'data-toast="Coach is unchanged in this proposal"'}>${icons[ic]}${l}</button>`).join('');
+  $('#notes').innerHTML=`<div class="card"><span class="eyebrow">Screen · ${s.label}</span><h3 style="font-size:22px;margin-top:6px;font-family:var(--num);text-transform:uppercase;letter-spacing:.2px">${s.title}</h3>
+   <ol>${s.notes.map(([b,t])=>`<li><div><b>${b}</b> <span>${t}</span></div></li>`).join('')}</ol>
+   <div class="files">${s.files.map(f=>`<span class="file">${f}</span>`).join('')}</div></div>`;
+}
+function go(k,scrollTop=true){ if(!SCREENS[k])return; cur=k; if(k==='loading'){runLoading()} else render(); if(scrollTop)$('#scroll').scrollTop=0; }
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]'); const sc=e.target.closest('[data-screen]'); const tt=e.target.closest('[data-toast]');
+  const rg=e.target.closest('[data-range]'); const dr=e.target.closest('[data-drange]'); const gr=e.target.closest('[data-group]');
+  if(e.target.closest('[data-replay]')){runLoading();return}
+  if(rg){trendRange=rg.dataset.range;render();return}
+  if(dr){detailRange=dr.dataset.drange;render();return}
+  if(gr){trendGroup=gr.dataset.group;render();return}
+  if(sc){go(sc.dataset.screen);return}
+  if(g){let k=g.dataset.go; if(k.startsWith('hrv-')){toast('Opens '+({'hrv-sleep':'Sleep score','hrv-rec':'Recovery','hrv-strain':'Strain'})[k]+' detail');return} go(k);return}
+  if(tt){toast(tt.dataset.toast)}
+});
+
+/* ============ document content ============ */
+const DIAG=[
+ ['keep','Visual identity','The near-black canvas, neon gradient per metric, condensed numerals and the three dials are distinctive and consistent. <code>Pulse.metric()</code> gives every metric a stable colour. Keep all of it.'],
+ ['keep','Personal baselines exist','<code>MetricStatRow</code> already computes a 30-day average and Recovery scores HRV and RHR against baseline. The data for context is there; it just isn\'t drawn.'],
+ ['fix','Overview is a 14-section scroll','<code>TodayScreen</code> stacks dials, two banners, Coach, Strain Coach, Health Age, Metabolic, activities, Key statistics, Vitals & body, Heart and Sleep. The answer to "what should I do today" is split between two cards.'],
+ ['fix','Rows say "Avg 49" and stop','<code>StatRow</code> shows value, an arrow and "Avg X". There is no range, so a 3% move and a 30% move look the same, and there is no sentence saying whether it matters.'],
+ ['fix','Vitals are a flat list','SpO2, breathing rate, skin temp, BP, weight, body fat, lean mass and glucose share one card of identical rows. Skin temp, which is a deviation, is drawn like an absolute value.'],
+ ['fix','Trends is one long list','25 cards, each with a 110dp chart, under group headings with no filter, no ranking, and no sign of which ones changed.'],
+ ['fix','Detail charts have no band','<code>TrendChart</code> draws bars or a line with an optional goal. The explainer text carries the ranges (e.g. "95-100% is typical") but the chart doesn\'t.'],
+ ['fix','Slow types pop in','<code>SLOW_TYPES</code> (heart rate, total energy) load about 20 s later. <code>HeartCard</code> shows "Loading…" and the Total energy row just appears, shifting the layout.'],
+ ['fix','Lab entry is stepper-heavy','<code>StepperRow</code> makes each lab value a −/+ pair with a tap-to-type dialog. Typing 6 values from a report takes 12+ taps and dialogs, with no live result.'],
+ ['fix','Blood pressure is split','Trends charts systolic only ("chart shows systolic"); the detail screen shows one average pill. The AHA category, the real takeaway, sits in small text.'],
+];
+const PRINCIPLES=[
+ ['Answer first','Every screen opens with a verdict in words: how you are doing, then what to do.','"Train as planned. Aim for 13–16 strain."'],
+ ['Every number gets context','Personal band, population range where one exists, trend, and status, all in the same place.','53 ms · Above your normal (44–54)'],
+ ['One sentence of "so what"','A generated takeaway per metric, using numbers the app already has. The Coach can expand it.','"Dinner gives your biggest rise (+28)."'],
+ ['Draw the metric as it is defined','Deviations as diverging bars, pairs as pairs, distributions as bands, cut-offs as zones.','Skin temp around 0; BP on AHA zones'],
+ ['Reserve space, never jump','Skeletons the size of the final card, a named progress chip, and a fade when data lands.','Heart rate · 38%'],
+ ['Evolve, don\'t replace','Same tokens, gradients, 20dp cards, dials and type. New pieces are built from existing composables.','StatRow → BaselineTile'],
+];
+const GALLERY=[
+ ['Personal band chart','Nightly dots, 7-day line, 30-day mean ± 1 SD band. For HRV, RHR, breathing, SpO2, weight.',()=>bandChart('g-hrv',H.hrv,90,T('hrv0'),{h:170})],
+ ['Skin temp deviation strip','Diverging bars around the baseline, ±0.5° watch line.',()=>skinStrip()],
+ ['BP on AHA zones','Paired readings on the category chart. Hover a dot.',()=>bpChart()],
+ ['Ambulatory glucose profile','Median day with 25–75 and 5–95 bands over the target range.',()=>agp()+'<div style="margin-top:8px">'+tirBar()+'</div>'],
+ ['Sleep regularity','Bed-to-wake bars for 14 nights with your usual windows shaded.',()=>regularity()],
+ ['Health Age waterfall','Each driver adds or removes years, ending at the net result.',()=>waterfall()],
+ ['Marker zone gauge','Lab value on its published cut-offs, current zone solid.',()=>`<div class="app">${zoneGauge(1.7,[{from:0,to:1,c:T('top')},{from:1,to:1.9,c:T('good'),hit:1},{from:1.9,to:2.9,c:T('fair')},{from:2.9,to:4,c:T('poor')}])}<p class="small lo" style="margin-top:4px">HOMA-IR 1.7 · Normal</p><div style="margin-top:12px">${zoneGauge(8.33,[{from:7,to:8,c:T('top')},{from:8,to:8.5,c:T('good'),hit:1},{from:8.5,to:8.8,c:T('fair')},{from:8.8,to:9.6,c:T('poor')}])}</div><p class="small lo" style="margin-top:4px">TyG 8.33 · Normal</p></div>`],
+ ['Recovery build-up','Five weighted contributors, height = score, width = weight.',()=>`<div class="app">${recoveryStack()}<div style="margin-top:16px">${strainBar(9.8,13,16)}</div><p class="small lo" style="margin-top:4px">Strain 9.8 against a 13–16 target</p></div>`],
+];
+const M=[
+ ['Scores','rest0',[
+  ['Recovery','0–100 %','Dial (kept) plus a stacked contributor bar: width = weight, fill = score.','Label bands Primed / Ready / Fair / Take it easy; 30-day distribution; each contributor vs its baseline.','"74% · Ready. HRV lifted it; sleep debt held it back 6 points."','Tap a contributor to open that metric; long-press the dial for the 7-day dial strip.'],
+  ['Strain','0–21','Gauge with target band and live marker; detail adds weekly load vs 4-week norm.','Target from Recovery (Scores.strainTarget); acute vs chronic load ratio.','"3.2 to go. About 35 min of easy running."','Pick a planned workout type to preview how far it moves the marker.'],
+  ['Health Age','years','Driver waterfall ending at net years; pace sparkline.','Actual age, overlap discount shown as its own bar, estimated factors marked.','"2.6 years younger. Sleep regularity is the one factor costing you (+0.6)."','Tap a driver for a what-if: "+1 VO2 max ≈ −0.4 yr".'],
+ ]],
+ ['Sleep','sleep0',[
+  ['Sleep score','0–100','Nightly bars coloured by score band, with the three components as a small stack.','Duration 55 / stages 25 / efficiency 20 weights; your 30-day band.','"84 · Good. Efficiency was the weak part: 27 min awake."','Tap a night to open its hypnogram.'],
+  ['Sleep (duration)','h','Bars vs goal line, running weekly sleep debt, and the regularity chart of bed→wake bars.','Goal, sleep debt, usual bed and wake windows, regularity score.','"Bedtime varied by 52 min this week. Consistency is worth more than 20 extra minutes."','Toggle duration / regularity; scrub nights; set a bedtime target.'],
+  ['Sleep stages','min','Hypnogram on the shared day timeline; stage shares vs typical for age.','Deep 13–23%, REM 20–25% reference bands; your 30-night average.','"Deep sleep 1h 22m, in your usual range."','Tap a stage to see its trend.'],
+ ]],
+ ['Activity','steps0',[
+  ['Steps','count','Daily bars vs goal; today a cumulative curve vs your usual curve by hour.','Goal, your pace by this time of day, weekday vs weekend norm.','"On pace: 6,420 by 2 PM vs your usual 5,900."','Drag on the curve to compare hours.'],
+  ['Active energy','kcal','Progress bar to goal on Overview; bars vs goal in detail.','Goal, usual by now, 30-day band.','"312 kcal, your usual pace."','Tap for workouts that contributed.'],
+  ['Total energy','kcal','Stacked bar: resting + active.','Split makes the slow-loading number explainable; skeleton until it arrives.','"2,000 kcal so far: 1,688 resting, 312 active."','Tap a segment to open that metric.'],
+  ['Resting energy','kcal','Flat line with band; rarely needs a chart on Overview.','Ties to lean mass when available.','"1,690 kcal/day, stable with your lean mass."','Detail only.'],
+  ['Exercise','min','Bars stacked by workout type; weekly ring to 150 min.','WHO 150 min/week; your weekly norm.','"96 of 150 minutes this week. One more run gets you there."','Tap a type to filter.'],
+  ['Distance','km','Bars by day, stacked by activity type.','Weekly total vs 4-week average.','"24 km this week, 3 km above your usual."','Toggle walk / run / ride.'],
+ ]],
+ ['Heart','heart0',[
+  ['Resting heart rate','bpm','Personal band chart, lower is better.','30-day band; age norm; 2-day elevation rule.','"57 bpm, steady. 3+ above normal for 2 days flags strain or illness."','Scrub; overlay of strain days as markers.'],
+  ['HRV','ms','Personal band chart (see the HRV detail mockup).','30-day band; age percentile; associations with sleep, bedtime and prior strain.','"53 ms, above your normal. Your average rose 4 ms in 3 months."','Scrub nights; range toggle; tap an association for the nights behind it.'],
+  ['Average heart rate','bpm','Intraday curve on the day timeline; daily average as a line.','Workout blocks and sleep on the same axis.','"69 bpm today; peak 146 on the 7:10 AM run."','Hover blocks; tap a workout.'],
+  ['VO2 max','ml/kg/min','Line on age/sex percentile bands (FRIEND registry).','Percentile bands; Health Age effect per point.','"45.1, top 25% for your age. +1 point ≈ −0.4 yr Health Age."','Tap a band to see what moving up takes.'],
+  ['Blood pressure (sys + dia)','mmHg','AHA zone scatter of paired readings; over time as dia→sys range bars.','AHA categories; morning vs evening averages; reading count.','"115/76, Normal. All 14 readings in 4 weeks were normal."','Hover a reading; filter morning / evening.'],
+ ]],
+ ['Vitals','oxy0',[
+  ['Blood oxygen','%','Range strip: 88–100 with reference 95–100 and your band.','Nights under 94% counted; pairs with breathing rate.','"97%, normal. 0 nights under 94% this month."','Tap for nightly dots.'],
+  ['Breathing rate','br/min','Range strip; detail is a narrow band chart.','12–20 adult range; very tight personal band; +1.5 flag.','"14.6, steady. Usually the first vital to rise when you are getting sick."','Scrub nights.'],
+  ['Skin temperature','°C vs baseline','Diverging deviation strip around 0 with ±0.5 watch lines.','Cross-checked with RHR and breathing rate to explain a spike.','"+0.6° 9 days ago with normal heart rate, likely the room."','Hover nights; cycle tracking overlay where the user opts in.'],
+  ['Vitals check (new)','count','"5 of 5 normal" summary chips on Overview.','Flags when 2+ vitals leave their bands on the same night.','"Nothing unusual last night."','Tap to open Vitals & body.'],
+ ]],
+ ['Body','wt0',[
+  ['Weight','kg','Dots with 7-day smoothed line and band; weekly rate.','Optional goal; rate per week; no colour judgement (higherIsBetter is null).','"−0.6 kg in 30 days, about 0.15 kg a week."','Scrub; set a goal weight.'],
+  ['Body fat','%','Smoothed line; scale noise damped.','Reference ranges by sex; trend over single readings.','"18.2%, down 0.4 points this quarter."','Toggle raw / smoothed.'],
+  ['Lean mass','kg','Paired with weight as a fat vs lean decomposition bar.','Change split into fat and lean.','"Of −0.6 kg, −0.5 was fat. Lean mass held."','Tap a segment for its chart.'],
+ ]],
+ ['Metabolic','dist0',[
+  ['Glucose','mg/dL','AGP: median day with 25–75 and 5–95 bands; meal peaks marked.','70–180 target, 140 line for people without diabetes, CV under 36%.','"Dinner gives the biggest rise (+28). A short walk after usually halves it."','Hover meal peaks; switch 1 / 7 / 14-day profile.'],
+  ['Fasting glucose','mg/dL','Zone gauge (ADA) plus readings over time.','Under 100 normal, 100–125 prediabetes, 126+ diabetes range.','"92, normal. 8 below the prediabetes line."','Tap for each reading and its source.'],
+  ['Time in range','%','Five-band stacked bar (very low → very high).','70% clinical target; 95%+ typical without diabetes.','"96% in range today, typical for you."','Hover a band for minutes.'],
+  ['HOMA-IR · TyG · TG/HDL · HbA1c','lab','Zone gauges from Metabolic.kt cut-offs; dated history of each test.','Distance to the next zone; which inputs are missing.','"1.7, insulin sensitive, 0.2 below borderline."','Live recalculation while typing labs; tap to see the formula.'],
+ ]],
+];
+const ROAD=[
+ ['Quick wins','top','1–2 weeks each, no new data reads',[
+  ['Baseline band + status word on every row','Compute mean ± SD where the 30-day average is already computed; add a status word and a band sparkline.','TodayScreen.kt · MetricStatRow, Whoop.kt · StatRow → BaselineTile'],
+  ['"Today\'s call" card','Merge CoachCard and StrainCard; add the contributor stack from RestScore.contributors.','TodayScreen.kt, Scores.kt, Whoop.kt · StrainGauge'],
+  ['Skeletons for slow types','Expose pending SLOW_TYPES and progress from the ViewModel; reserve card space and fade in.','HealthViewModel.kt, TodayScreen.kt · HeartCard, Cards.kt · new Skeleton'],
+  ['Lab entry as numeric fields','Replace StepperRow for labs with OutlinedTextField (decimal keyboard), unit toggle and a live marker preview.','HealthAgeUi.kt · LabEditor, ProfileScreen.kt'],
+  ['Trends filter chips + compact rows','Chips from MetricGroup; a row variant of TrendCard with sparkline.','TrendsScreen.kt'],
+ ]],
+ ['Next','ex0','2–4 weeks each, new composables',[
+  ['Band chart in TrendChart','Add an optional band series and 7-day line; rolling baseline helper in Periods.','TrendCharts.kt · TrendChart, Periods.kt'],
+  ['Vitals & body screen','Range strips, skin temp deviation strip, BP zone chart, weight decomposition.','new screens/VitalsScreen.kt, Charts.kt, MetricDetailScreen.kt · BloodPressureCard'],
+  ['Takeaway sentences','Rule-based "what it means" per metric from trend, band and goal; shared with RuleCoach.','new data/Insights.kt, coach/RuleCoach.kt, MetricDetailScreen.kt'],
+  ['Biggest movers','Rank period deltas by z-score against each metric\'s variation.','Periods.kt, TrendsScreen.kt'],
+  ['Day timeline','One 24h canvas combining SmoothAreaChart, workouts and Hypnogram.','Charts.kt, TodayScreen.kt'],
+  ['Health Age waterfall + what-if','Replace FactorBars with a cumulative waterfall; add per-factor sensitivity.','HealthAgeUi.kt, HealthAge.kt'],
+ ]],
+ ['Later','sleep1','Needs new reads, models or dependencies',[
+  ['AGP for CGM users','Read intraday BloodGlucoseRecord for the viewed range into DayDetail; percentile bands by time of day.','HealthRepository.kt, Models.kt · DayDetail, MetabolicUi.kt'],
+  ['Population norms','Age/sex reference tables for HRV, RHR, VO2 max and body fat.','new data/Norms.kt, HealthAge.kt (reuse FRIEND norms)'],
+  ['"What moves it" associations','Split nights by sleep length, bedtime and prior strain; show only effects with enough nights.','data/Insights.kt'],
+  ['Scan a lab report','On-device text recognition (ML Kit) to prefill lab fields, kept on the phone.','HealthAgeUi.kt, app/build.gradle.kts'],
+  ['Customisable Overview','Reorder and hide sections; saved order in settings.','Settings.kt, TodayScreen.kt'],
+ ]],
+];
+
+function renderDoc(){
+  $('#diag').innerHTML=DIAG.map(([k,t,p])=>`<div class="dcard"><div class="k"><span class="badge ${k}">${k==='keep'?'Keep':'Fix'}</span><h3>${t}</h3></div><p>${p}</p></div>`).join('');
+  $('#principles-list').innerHTML=PRINCIPLES.map(([t,p,e])=>`<div class="pr"><h3>${t}</h3><p>${p}</p><div class="ex">${e}</div></div>`).join('');
+  $('#gallery').innerHTML=GALLERY.map(([t,p,f])=>`<div class="gcard"><h3 style="font-size:15px">${t}</h3><p>${p}</p><div>${f()}</div></div>`).join('');
+  hookCharts($('#gallery'));
+  $('#mgroups').innerHTML=M.map(([g,c,rows])=>`<div class="mgroup"><div class="gh"><span class="sw" style="background:linear-gradient(90deg,var(--${c}),transparent)"></span><h3 style="font-family:var(--num);text-transform:uppercase;font-size:20px">${g}</h3><span class="lo small">${rows.length} ${rows.length===1?'metric':'metrics'}</span></div>
+   ${rows.map(([n,u,v,ctx,take,act])=>`<div class="mrow"><div class="name">${n}<small>${u}</small></div><div class="c" data-h="Visualization">${v}</div><div class="c" data-h="Context">${ctx}</div><div class="c take" data-h="Takeaway"><q>${take}</q></div><div class="c" data-h="Interaction">${act}</div></div>`).join('')}</div>`).join('');
+  $('#road').innerHTML=ROAD.map(([t,c,sub,items])=>`<div class="lane"><h3><span class="dot" style="background:var(--${c});width:10px;height:10px"></span>${t}</h3><span class="effort">${sub}</span>
+   ${items.map(([b,p,f])=>`<div class="item"><b>${b}</b><p>${p}</p><div class="files" style="margin-top:2px">${f.split(', ').map(x=>`<span class="file">${x}</span>`).join('')}</div></div>`).join('')}</div>`).join('');
+}
+renderDoc();
+render();
+</script>
+</body>
+</html>

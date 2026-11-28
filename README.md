@@ -39,6 +39,11 @@ through Android AICore, so no health data is uploaded anywhere.
 For how the code is organised and what each file does, see
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+The 1.2 redesign started from an interactive proposal: diagnosis, design principles, a plan for
+every metric, phone mockups and a roadmap. It's in
+[docs/design/pulse-redesign.html](docs/design/pulse-redesign.html); download it and open it in a
+browser ([preview](https://htmlpreview.github.io/?https://github.com/shailshah76/PulseHealth/blob/main/docs/design/pulse-redesign.html)).
+
 ## Requirements
 
 | What | Version |
